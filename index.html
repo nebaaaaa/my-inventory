@@ -7590,8 +7590,14 @@ a.sg-link{text-decoration:none}
             document.getElementById(`nav-group-${name}-toggle`)?.classList.add('collapsed');
         }
 
+        // Each page remembers its own scroll position: leaving a page saves where you were,
+        // coming back puts you there, and a page you have not scrolled yet starts at the top.
+        const mlyViewScroll = {};
         function switchView(viewId) {
             if (viewId === 'team') { switchView('settings'); openSettingsPage('team'); return; }   // Team & Branches now lives in Settings > Team & access
+            const _scrollArea = document.querySelector('.content-area');
+            const _leaving = ((document.querySelector('.view-panel.active') || {}).id || '').replace(/^view-/, '');
+            if (_scrollArea && _leaving && _leaving !== viewId) mlyViewScroll[_leaving] = _scrollArea.scrollTop;
             { const cur = (document.querySelector('.view-panel.active') || {}).id; // remember the page we left, so Trash can go back to it
               if (viewId === 'trash' && cur && cur !== 'view-trash') window.mlyViewBeforeTrash = cur.replace(/^view-/, ''); }
             document.querySelectorAll('.view-panel').forEach(el => el.classList.remove('active'));
@@ -7635,6 +7641,18 @@ a.sg-link{text-decoration:none}
             if (viewId === 'statements') buildReports('trial');
             if (viewId === 'trash') renderTrashTable();
             if (viewId === 'drafts') renderAllDrafts();
+
+            // Restore this page's own scroll (0 = top if it was never scrolled). Skipped when the
+            // same page is re-opened, so tapping the current menu item does not jump.
+            if (_scrollArea && _leaving !== viewId) {
+                const _target = mlyViewScroll[viewId] || 0;
+                _scrollArea.scrollTop = _target;
+                // Some pages finish drawing a moment later and get taller; apply once more.
+                requestAnimationFrame(() => {
+                    const on = ((document.querySelector('.view-panel.active') || {}).id || '').replace(/^view-/, '');
+                    if (on === viewId && Math.abs(_scrollArea.scrollTop - _target) > 1) _scrollArea.scrollTop = _target;
+                });
+            }
         }
 
         // ---- Subscription expiry warning (owners only, shown on each sign-in/load, can be closed) ----
