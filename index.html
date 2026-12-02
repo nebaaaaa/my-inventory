@@ -11293,6 +11293,9 @@ a.sg-link{text-decoration:none}
             let comp = document.getElementById('sale-item').value;
             let item = state.inventory.find(i => `[${i.category}] ${i.desc}` === comp);
             document.getElementById('sale-price').value = item && item.sellingPrice ? item.sellingPrice : '';
+            // A different item means a different total: forget any hand-typed (or erased) Amount Paid Now
+            // so it is calculated again for the new item.
+            document.getElementById('sale-amount-paid').dataset.touched = '';
             syncSaleAmountPaidDefault();
         }
 
@@ -11416,6 +11419,9 @@ a.sg-link{text-decoration:none}
                 // Convenience prefill only; they can still change it.
                 priceField.value = lastCost;
             }
+            // A different item means a different total: forget any hand-typed (or erased) Amount Paid Now
+            // so it is calculated again for the new item.
+            document.getElementById('pur-amount-paid').dataset.touched = '';
             syncPurchaseAmountPaidDefault();
         }
 
