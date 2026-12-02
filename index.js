@@ -8,7 +8,7 @@
 // "a new version is readyy".
 // =====================================================================
 
-const CACHE_NAME = 'meleya-shell-v62';
+const CACHE_NAME = 'meleya-shell-v63';
 
 // MUST all download successfully, or this version does NOT install and the
 // phone keeps running the previous working version (retrying later).
