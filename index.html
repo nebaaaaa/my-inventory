@@ -1280,7 +1280,7 @@ window.MLY_PH_CONFIG = {
                         <div class="form-group"><label data-i18n="sale.customer_name">Customer Name</label><input type="text" id="sale-customer" list="customer-list" placeholder="Blank defaults to Walk-in" data-i18n-placeholder="ui2.blank_defaults_to_walk_in" onfocus="syncCustomerList()"><datalist id="customer-list"></datalist></div>
                         <div class="form-group">
                             <label data-i18n="sale.item">Item</label>
-                            <input type="text" id="sale-item" list="sale-item-list" onchange="autoPopulateSalePrice()" placeholder="Type to filter..." data-i18n-placeholder="rental.type_to_filter_ph" style="min-width: 300px;" required autocomplete="off">
+                            <input type="text" id="sale-item" list="sale-item-list" onchange="handleSaleItemPicked()" placeholder="Type to filter..." data-i18n-placeholder="rental.type_to_filter_ph" style="min-width: 300px;" required autocomplete="off">
                             <datalist id="sale-item-list"></datalist>
                         </div>
                         <div class="form-group"><label data-i18n="tr.quantity">Quantity</label><input type="number" id="sale-qty" min="1" value="1" required oninput="syncSaleAmountPaidDefault()"></div>
@@ -11285,7 +11285,9 @@ a.sg-link{text-decoration:none}
             const today = todayISO();
             document.getElementById('sale-date').value = today; document.getElementById('pur-date').value = today; document.getElementById('exp-date').value = today;
             syncAllEthiopianDatePickers();
-            autoPopulateSalePrice();
+            // Opening the page must not overwrite a price the person typed (same as Purchase), so only
+            // refresh the Amount Paid default here; the price is filled when an item is picked.
+            syncSaleAmountPaidDefault();
             syncPurchaseAmountPaidDefault();
         }
 
@@ -11293,10 +11295,15 @@ a.sg-link{text-decoration:none}
             let comp = document.getElementById('sale-item').value;
             let item = state.inventory.find(i => `[${i.category}] ${i.desc}` === comp);
             document.getElementById('sale-price').value = item && item.sellingPrice ? item.sellingPrice : '';
-            // A different item means a different total: forget any hand-typed (or erased) Amount Paid Now
-            // so it is calculated again for the new item.
-            document.getElementById('sale-amount-paid').dataset.touched = '';
             syncSaleAmountPaidDefault();
+        }
+
+        // Only when the person really picks a different item: forget any hand-typed (or erased)
+        // Amount Paid Now so it is calculated again for the new item. (autoPopulateSalePrice itself
+        // also runs when you merely switch pages, so the reset must not live in there.)
+        function handleSaleItemPicked() {
+            document.getElementById('sale-amount-paid').dataset.touched = '';
+            autoPopulateSalePrice();
         }
 
         // Amount Paid Now defaults to the full total (so a normal, fully-paid
