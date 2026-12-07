@@ -4318,7 +4318,7 @@ a.sg-link{text-decoration:none}
                 'ft.title': 'Transfer Between Channels', 'ft.vault_title': 'Liquid Vault Balance — By Channel',
                 'ft.from_channel': 'From Channel', 'ft.to_channel': 'To Channel', 'ft.amount': 'Amount (ETB)',
                 'ft.submit': 'Transfer Funds', 'ft.channel': 'Channel', 'ft.balance': 'Balance',
-                'ft.recent': 'Recent Fund Transfers', 'ft.movement': 'Movement', 'ft.note': 'Note',
+                'ft.recent': 'All Fund Transfers', 'ft.movement': 'Movement', 'ft.note': 'Note',
                 'ft.insufficient': 'Not enough balance in that channel. Available:', 'ft.available': 'Available',
                 'ft.deposit': 'Deposit', 'ft.withdraw': 'Withdraw', 'ft.loan': 'Loan',
                 'ft.opt_deposit': 'Deposit (money you put in)', 'ft.opt_withdraw': 'Withdraw (money you take out)',
@@ -4688,7 +4688,7 @@ a.sg-link{text-decoration:none}
                 'ft.title': 'በመንገዶች መካከል አዛውር', 'ft.vault_title': 'የካሽ ቀሪ ሂሳብ — በመንገድ',
                 'ft.from_channel': 'ከየትኛው መንገድ', 'ft.to_channel': 'ወደየትኛው መንገድ', 'ft.amount': 'መጠን (ETB)',
                 'ft.submit': 'ገንዘብ አዛውር', 'ft.channel': 'መንገድ', 'ft.balance': 'ቀሪ ሂሳብ',
-                'ft.recent': 'የቅርብ ጊዜ ገንዘብ ዝውውሮች', 'ft.movement': 'እንቅስቃሴ', 'ft.note': 'ማስታወሻ',
+                'ft.recent': 'ሁሉም ገንዘብ ዝውውሮች', 'ft.movement': 'እንቅስቃሴ', 'ft.note': 'ማስታወሻ',
                 'ft.insufficient': 'በዚያ መንገድ በቂ ቀሪ ሂሳብ የለም። ያለው:', 'ft.available': 'ያለው',
                 'ft.deposit': 'ተቀማጭ', 'ft.withdraw': 'ወጪ (ማውጣት)', 'ft.loan': 'ብድር',
                 'ft.opt_deposit': 'ተቀማጭ (የሚያስገቡት ገንዘብ)', 'ft.opt_withdraw': 'ማውጣት (የሚያወጡት ገንዘብ)',
@@ -9293,7 +9293,7 @@ a.sg-link{text-decoration:none}
             }).join('');
 
             const canTransferFunds = hasPerm('dashboard.fund_transfer');
-            const recentTransfers = state.journal.filter(j => j.id.startsWith('FT-')).reverse().sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 10);
+            const recentTransfers = state.journal.filter(j => j.id.startsWith('FT-')).reverse().sort((a,b) => new Date(b.date) - new Date(a.date));
             const transferRows = recentTransfers.map(j => {
                 const fromLine = j.lines.find(l => l.cr > 0);
                 const toLine = j.lines.find(l => l.dr > 0);
