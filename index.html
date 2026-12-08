@@ -6258,6 +6258,22 @@ a.sg-link{text-decoration:none}
         // ---------------------------------------------------------------
         // LOAD DATA FROM SUPABASE (runs once per session, after login)
         // ---------------------------------------------------------------
+        // Supabase hands back at most 1000 rows per request. A shop with more than 1000 sales/purchase/expense/journal
+        // rows was silently getting only an arbitrary 1000 of them (so newer sales vanished from History and from backups).
+        // This asks for the rows page by page (1000 at a time, in a fixed order) until none are left.
+        // Pass a FUNCTION that builds a fresh query each time, e.g. () => supabaseClient.from('sales_log').select('*').eq('tenant_id', tid)
+        async function fetchAllRows(buildQuery) {
+            const PAGE = 1000, all = [];
+            for (let from = 0; ; from += PAGE) {
+                const r = await buildQuery().order('id', { ascending: true }).range(from, from + PAGE - 1);
+                if (r.error) return { data: null, error: r.error };
+                const rows = r.data || [];
+                all.push(...rows);
+                if (rows.length < PAGE) break;
+            }
+            return { data: all, error: null };
+        }
+
         async function loadStateFromSupabase() {
             // Changes made earlier (offline, or still waiting) must reach the cloud BEFORE we read it back, or they vanish from the screen.
             try { await Promise.race([writeChain, new Promise(r => setTimeout(r, 15000))]); if (navigator.onLine && offlineOpQueue.length > 0) await drainOfflineQueueInline(); } catch (e) { }
@@ -6273,11 +6289,11 @@ a.sg-link{text-decoration:none}
             const withBranchOrWholeBusinessFilter = (query) => viewingAll ? query : query.or(`branch_id.eq.${bid},branch_id.is.null`);
             const [items, lots, sales, purchases, expenses, journal, trash, notifs, employeeCountRes] = await Promise.all([
                 supabaseClient.from('inventory_items').select('*').eq('tenant_id', tid),
-                withBranchFilter(supabaseClient.from('inventory_lots').select('*').eq('tenant_id', tid)),
-                withBranchFilter(supabaseClient.from('sales_log').select('*').eq('tenant_id', tid)),
-                withBranchFilter(supabaseClient.from('purchase_log').select('*').eq('tenant_id', tid)),
-                withBranchOrWholeBusinessFilter(supabaseClient.from('expense_log').select('*').eq('tenant_id', tid)),
-                withBranchOrWholeBusinessFilter(supabaseClient.from('journal_entries').select('*').eq('tenant_id', tid)),
+                fetchAllRows(() => withBranchFilter(supabaseClient.from('inventory_lots').select('*').eq('tenant_id', tid))),
+                fetchAllRows(() => withBranchFilter(supabaseClient.from('sales_log').select('*').eq('tenant_id', tid))),
+                fetchAllRows(() => withBranchFilter(supabaseClient.from('purchase_log').select('*').eq('tenant_id', tid))),
+                fetchAllRows(() => withBranchOrWholeBusinessFilter(supabaseClient.from('expense_log').select('*').eq('tenant_id', tid))),
+                fetchAllRows(() => withBranchOrWholeBusinessFilter(supabaseClient.from('journal_entries').select('*').eq('tenant_id', tid))),
                 supabaseClient.from('trash').select('*').eq('tenant_id', tid),
                 supabaseClient.from('notifications').select('*').eq('tenant_id', tid).order('id', { ascending: false }),
                 // Just a count, not the full member list — Cash Handover only makes
@@ -14322,11 +14338,11 @@ a.sg-link{text-decoration:none}
             const [biz, items, lots, sales, purchases, expenses, journal, trash, notifs] = await Promise.all([
                 supabaseClient.from('businesses').select('*').eq('id', tid).single(),
                 supabaseClient.from('inventory_items').select('*').eq('tenant_id', tid),
-                supabaseClient.from('inventory_lots').select('*').eq('tenant_id', tid),
-                supabaseClient.from('sales_log').select('*').eq('tenant_id', tid),
-                supabaseClient.from('purchase_log').select('*').eq('tenant_id', tid),
-                supabaseClient.from('expense_log').select('*').eq('tenant_id', tid),
-                supabaseClient.from('journal_entries').select('*').eq('tenant_id', tid),
+                fetchAllRows(() => supabaseClient.from('inventory_lots').select('*').eq('tenant_id', tid)),
+                fetchAllRows(() => supabaseClient.from('sales_log').select('*').eq('tenant_id', tid)),
+                fetchAllRows(() => supabaseClient.from('purchase_log').select('*').eq('tenant_id', tid)),
+                fetchAllRows(() => supabaseClient.from('expense_log').select('*').eq('tenant_id', tid)),
+                fetchAllRows(() => supabaseClient.from('journal_entries').select('*').eq('tenant_id', tid)),
                 supabaseClient.from('trash').select('*').eq('tenant_id', tid),
                 supabaseClient.from('notifications').select('*').eq('tenant_id', tid).order('id', { ascending: false })
             ]);
