@@ -9901,10 +9901,18 @@ a.sg-link{text-decoration:none}
 
         let cashHandoverCache = [];
         async function fetchCashHandovers() {
-            const { data, error } = await supabaseClient
-                .from('cash_handovers').select('*').eq('tenant_id', currentTenantId).order('submitted_at', { ascending: false }).limit(200);
-            if (error) { console.error('Could not load cash handovers:', error); cashHandoverCache = []; return; }
-            cashHandoverCache = data || [];
+            // Load every handover (1000 per request). Only loading the newest 200 made old approved handovers vanish,
+            // which made employees look like they still held that cash.
+            const all = [];
+            for (let from = 0; ; from += 1000) {
+                const { data, error } = await supabaseClient
+                    .from('cash_handovers').select('*').eq('tenant_id', currentTenantId)
+                    .order('submitted_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 999);
+                if (error) { console.error('Could not load cash handovers:', error); cashHandoverCache = []; return; }
+                all.push(...(data || []));
+                if (!data || data.length < 1000) break;
+            }
+            cashHandoverCache = all;
         }
 
         async function renderCashHandoverView() {
@@ -10992,7 +11000,7 @@ a.sg-link{text-decoration:none}
                     }
                 });
 
-                const removedJournalIds = state.journal.filter(j => groupRows.some(r => r.id === j.id) || j.desc.includes(`Payment sent for Purchase ${pur.groupId}`)).map(j => j.id);
+                const removedJournalIds = Array.from(new Set([...groupRows.map(r => r.id), ...state.journal.filter(j => groupRows.some(r => r.id === j.id) || j.desc.includes(`Payment sent for Purchase ${pur.groupId}`)).map(j => j.id)]));
                 const primaryJv = state.journal.find(j => groupRows.some(r => r.id === j.id));
                 state.trash.push({ id: pur.groupId, type: 'purchase_group', data: { rows: groupRows }, journal: primaryJv, deletedAt: new Date().toISOString() });
                 state.journal = state.journal.filter(j => !removedJournalIds.includes(j.id));
@@ -11035,7 +11043,7 @@ a.sg-link{text-decoration:none}
                 syncItemLots(item, beforeLots);
             }
 
-            const removedJournalIds = state.journal.filter(j => j.id === id || j.desc.includes(`Payment sent for Purchase ${id}`)).map(j => j.id);
+            const removedJournalIds = Array.from(new Set([id, ...state.journal.filter(j => j.id === id || j.desc.includes(`Payment sent for Purchase ${id}`)).map(j => j.id)]));
             state.trash.push({ id, type: 'purchase', data: pur, journal: jv, deletedAt: new Date().toISOString() });
             state.journal = state.journal.filter(j => !removedJournalIds.includes(j.id));
             state.purchaseLog.splice(idx, 1);
@@ -11074,7 +11082,7 @@ a.sg-link{text-decoration:none}
                     }
                 });
 
-                const removedJournalIds = state.journal.filter(j => groupRows.some(r => r.id === j.id) || j.desc.includes(`Payment received for Sale ${sale.groupId}`)).map(j => j.id);
+                const removedJournalIds = Array.from(new Set([...groupRows.map(r => r.id), ...state.journal.filter(j => groupRows.some(r => r.id === j.id) || j.desc.includes(`Payment received for Sale ${sale.groupId}`)).map(j => j.id)]));
                 const primaryJv = state.journal.find(j => groupRows.some(r => r.id === j.id));
                 state.trash.push({ id: sale.groupId, type: 'sale_group', data: { rows: groupRows }, journal: primaryJv, deletedAt: new Date().toISOString() });
                 state.journal = state.journal.filter(j => !removedJournalIds.includes(j.id));
@@ -11108,7 +11116,8 @@ a.sg-link{text-decoration:none}
                 syncItemLots(item, beforeLots);
             }
 
-            const removedJournalIds = state.journal.filter(j => j.id === id || j.desc.includes(`Payment received for Sale ${id}`)).map(j => j.id);
+            // Always include the sale's own journal id: if that entry was not loaded on screen (old 1000-row limit), it must still be deleted from the database, or the voided sale keeps counting in revenue.
+            const removedJournalIds = Array.from(new Set([id, ...state.journal.filter(j => j.id === id || j.desc.includes(`Payment received for Sale ${id}`)).map(j => j.id)]));
             state.trash.push({ id, type: 'sale', data: sale, journal: jv, deletedAt: new Date().toISOString() });
             state.journal = state.journal.filter(j => !removedJournalIds.includes(j.id));
             state.salesLog.splice(idx, 1);
