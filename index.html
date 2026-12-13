@@ -214,6 +214,23 @@ window.MLY_PH_CONFIG = {
         @keyframes mlyspin { to { transform:rotate(360deg); } }
         /* Existing users never see the demo-shop button */
         html.mly-existing-user #try-demo-btn { display: none !important; }
+        /* ---- Loading placeholders: skeleton blocks + shimmer text, for anything that waits on the internet ---- */
+        .skel { display:block; border-radius:8px; background:linear-gradient(90deg, var(--border) 25%, rgba(255,255,255,.55) 40%, var(--border) 60%); background-size:300% 100%; animation:mlyShimmer 1.4s ease-in-out infinite; }
+        .skel-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:12px 0; border-bottom:1px solid var(--border); }
+        .shimmer-text { background:linear-gradient(90deg, var(--text-light) 30%, var(--text) 50%, var(--text-light) 70%); background-size:300% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; animation:mlyShimmerText 1.6s linear infinite; }
+        .skel-hint { font-size:12px; color:var(--text-light); margin-top:8px; opacity:0; animation:mlySkelHint .4s ease 8s forwards; }
+        @keyframes mlyShimmer { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
+        @keyframes mlyShimmerText { 0% { background-position:100% 0; } 100% { background-position:-200% 0; } }
+        @keyframes mlySkelHint { to { opacity:1; } }
+        html.mly-data-loading #view-dashboard .metric-box, html.mly-data-loading #view-dashboard .card { background:linear-gradient(90deg, var(--border) 25%, rgba(255,255,255,.55) 40%, var(--border) 60%) !important; background-size:300% 100% !important; animation:mlyShimmer 1.4s ease-in-out infinite; border-color:transparent !important; box-shadow:none !important; }
+        html.mly-data-loading #view-dashboard .metric-box > *, html.mly-data-loading #view-dashboard .card > * { visibility:hidden; }
+        /* Buttons waiting on the internet: shimmer sweep + "Working…" label (the button's own text is only hidden, never changed) */
+        .mly-busy { position:relative; pointer-events:none; cursor:progress; background-image:linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.45) 50%, rgba(255,255,255,0) 100%) !important; background-size:200% 100% !important; animation:mlyBtnShimmer 1.2s linear infinite; }
+        .mly-busy, .mly-busy * { color:transparent !important; }
+        .mly-busy::after { content:attr(data-mly-working); position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--mly-busy-color, #fff) !important; font-size:inherit; font-weight:inherit; }
+        @keyframes mlyBtnShimmer { 0% { background-position:100% 0; } 100% { background-position:-100% 0; } }
+        @media (prefers-reduced-motion: reduce) { html.mly-data-loading #view-dashboard .metric-box, html.mly-data-loading #view-dashboard .card, .mly-busy { animation:none; } }
+        @media (prefers-reduced-motion: reduce) { .skel, .shimmer-text { animation:none; } .skel-hint { animation:none; opacity:1; } }
     </style>
     <script>
     // ---------- Refresh: pull down to refresh (touch screens) + Refresh button (installed app only) ----------
@@ -2770,7 +2787,7 @@ a.sg-link{text-decoration:none}
                 ["Receipt not accepted", "ደረሰኙ ተቀባይነት አላገኘም"],
                 ["Paid", "ተከፍሏል"],
                 ["Handled", "ተስተናግዷል"],
-                ["Loading...", "በመጫን ላይ..."],
+                ["Loading...", "በመጫን ላይ..."], ["Still loading… the connection looks slow.", "አሁንም በመጫን ላይ ነው… ግንኙነቱ ቀርፋፋ ይመስላል።"], ["Searching...", "በመፈለግ ላይ..."],
                 ["Checking...", "በመፈተሽ ላይ..."],
                 ["Copy", "ቅዳ"],
                 ["Copied", "ተቀድቷል"],
@@ -3590,7 +3607,7 @@ a.sg-link{text-decoration:none}
             UF.phone = window.matchMedia('(max-width: 720px)').matches;
             ufInjectCss();
             const el = ufEl();
-            el.innerHTML = `<div class="uf-top"><button class="uf-back" onclick="ufClose()" aria-label="Close">&#8249;</button><div class="uf-title">Upgrade plan</div></div><p style="text-align:center; color:var(--text-light);">Loading plans...</p>`;
+            el.innerHTML = `<div class="uf-top"><button class="uf-back" onclick="ufClose()" aria-label="Close">&#8249;</button><div class="uf-title">Upgrade plan</div></div><div style="padding:0 20px;"><p class="shimmer-text" style="text-align:center;">Loading plans...</p>${skelRows(3)}</div>`;
             try {
                 const r = await callEdgeFunction('request-upgrade', { action: 'plans', businessId: currentTenantId, featureKey: UF.feature || null });
                 UF.plans = ((r && r.plans) || []).slice().sort((a, b) => a.priceEtb - b.priceEtb);
@@ -3995,11 +4012,23 @@ a.sg-link{text-decoration:none}
             queueWrite({ kind: 'tenant_update', patch: { business_name: name, phone: phone || null, address: address || null } });
             settingsFlash('bp-saved');
         }
+        // ---- Loading placeholders (skeleton blocks). The "still loading" hint fades in by itself after 8 seconds.
+        function skelRows(n) {
+            let h = '';
+            for (let i = 0; i < n; i++) h += '<div class="skel-row"><span class="skel" style="height:14px;width:' + (38 + (i * 13) % 24) + '%;"></span><span class="skel" style="height:14px;width:16%;"></span></div>';
+            return h + '<div class="skel-hint">Still loading… the connection looks slow.</div>';
+        }
+        function skelTr(cols, n, hint) {
+            let h = '';
+            for (let i = 0; i < n; i++) { h += '<tr>'; for (let c = 0; c < cols; c++) h += '<td><span class="skel" style="height:13px;width:' + (45 + ((i + c) * 11) % 45) + '%;"></span></td>'; h += '</tr>'; }
+            if (hint !== false) h += '<tr><td colspan="' + cols + '"><div class="skel-hint">Still loading… the connection looks slow.</div></td></tr>';
+            return h;
+        }
         // ---- Payment history
         async function loadPaymentHistory() {
             const box = sgEl('plans-history-list'); if (!box) return;
             if (!navigator.onLine) { box.textContent = 'Connect to the internet to see your payments.'; return; }
-            box.textContent = 'Loading...';
+            box.innerHTML = skelRows(3);
             try {
                 const r = await callEdgeFunction('request-upgrade', { action: 'history', businessId: currentTenantId });
                 const rows = (r && r.history) || [];
@@ -6380,9 +6409,12 @@ a.sg-link{text-decoration:none}
             if (!loadedFromCache) {
                 document.getElementById('cloud-sync-status').innerHTML = '<svg width="9" height="9" viewBox="0 0 24 24" style="vertical-align:1px;flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="currentColor"></circle></svg> Loading your data...';
                 try {
+                    document.documentElement.classList.add('mly-data-loading');   // dashboard shows shimmer blocks until the data arrives
                     await loadStateFromSupabase();
                     cacheStateLocally();
+                    document.documentElement.classList.remove('mly-data-loading');
                 } catch (err) {
+                    document.documentElement.classList.remove('mly-data-loading');
                     console.error('Could not load from Supabase:', err);
                     const cached = loadCachedStateLocally();
                     if (looksLikeNetworkError(err) && cached) {
@@ -6425,6 +6457,8 @@ a.sg-link{text-decoration:none}
             applyBusinessTypeLabels();
             renderAnalyticalDashboards();
             applyPermissionGating();
+            // Settings button: show it for owners / team managers on EVERY way of opening the app (online, offline, slow connection)
+            try { applySettingsNavVisibility(); renderSettingsHome(); } catch (e) { console.warn(e); }
             try { applyPlanLocks(); } catch (e) { console.warn(e); }
 
             // Lazy-load this tenant's vertical module (e.g. pharmacy's
@@ -9678,7 +9712,7 @@ a.sg-link{text-decoration:none}
             // loaded) instead of blanking to "Loading..." on every visit —
             // then quietly refresh once the network responds.
             if (lastTransferRows.length) renderStockTransferHistoryRows(lastTransferRows);
-            else tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-light);">Loading...</td></tr>`;
+            else tbody.innerHTML = skelTr(8, 3);
 
             const { data, error } = await supabaseClient
                 .from('stock_transfers').select('id, date, item_id, item_desc, qty, from_branch_id, to_branch_id, created_by_username, notes, created_at').eq('tenant_id', currentTenantId).order('created_at', { ascending: false }).limit(100);
@@ -9883,8 +9917,9 @@ a.sg-link{text-decoration:none}
                 return;
             }
             box.innerHTML = branchesToShow.map(b => {
-                const branchTotal = computeCashHeldByBranch(b.id);
-                const holders = getCashHoldersForBranch(b.id);
+                const branchTotal = computeCashHeldByBranch(b.id) - computeCashHeldByEmployee(currentUsername, b.id); // the owner's own cash is not counted
+                // The owner has nobody to hand cash to, so the owner's own line is left out of the breakdown (the branch total still counts it).
+                const holders = getCashHoldersForBranch(b.id).filter(u => u !== currentUsername);
                 const holderRows = holders.map(u => {
                     const amt = computeCashHeldByEmployee(u, b.id);
                     return `<div style="font-size:12px; color:var(--text-light); padding-left:14px; margin-top:2px;">${escHtml(u)}: ETB ${amt.money2()}</div>`;
@@ -9900,6 +9935,7 @@ a.sg-link{text-decoration:none}
         }
 
         let cashHandoverCache = [];
+        let cashHandoverLoaded = false;   // true once the list has really come from the server at least once
         async function fetchCashHandovers() {
             // Load every handover (1000 per request). Only loading the newest 200 made old approved handovers vanish,
             // which made employees look like they still held that cash.
@@ -9913,12 +9949,30 @@ a.sg-link{text-decoration:none}
                 if (!data || data.length < 1000) break;
             }
             cashHandoverCache = all;
+            cashHandoverLoaded = true;
         }
 
+        // Placeholders for the parts of this page that need the list from the server.
+        function cashHandoverShowSkeleton() {
+            const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+            if (currentIsOwner) {
+                set('cash-handover-owner-balances-body', skelRows(2));
+                set('cash-handover-pending-body', skelTr(6, 2, false));
+                set('cash-handover-all-history-body', skelTr(8, 3));
+            } else if (hasPerm('cash.handover')) {
+                set('cash-handover-balance-amount', '<span class="skel" style="display:inline-block; width:150px; height:30px; vertical-align:middle;"></span>');
+                set('cash-handover-my-history-body', skelTr(5, 3));
+            }
+        }
         async function renderCashHandoverView() {
             renderCashHandoverBody(); // show cached data instantly if we have any
-            await fetchCashHandovers();
-            renderCashHandoverBody(); // then refresh with the latest
+            // Nothing loaded yet and we are online: show placeholders instead of empty tables that look like "no data"
+            if (!cashHandoverLoaded && navigator.onLine) cashHandoverShowSkeleton();
+            let gaveUp = false;
+            const p = fetchCashHandovers();
+            await Promise.race([p, new Promise(r => setTimeout(() => { gaveUp = true; r(); }, 15000))]);
+            if (!gaveUp || cashHandoverLoaded) renderCashHandoverBody(); // then refresh with the latest
+            else p.then(() => { if (document.getElementById('view-cash_handover')?.classList.contains('active')) renderCashHandoverBody(); }); // very slow: keep the placeholders until it really arrives
         }
 
         function renderCashHandoverBody() {
@@ -12512,7 +12566,7 @@ a.sg-link{text-decoration:none}
                 const base = buildSalePrintData(id, isGroup);
                 if (base) {
                     my.hookBusy = true; btn.disabled = true;
-                    box.innerHTML = '<div style="font-size:12px; color:var(--text-light); padding:8px 0;">Loading items…</div>';
+                    box.innerHTML = '<div class="shimmer-text" style="font-size:12px; padding:8px 0;">Loading items…</div>';
                     try {
                         const h = await window.scnPrintHook.prepare(base, box, pmPreviewSoon, docType);
                         if (pm === my) my.hook = h; else if (h && h.dispose) h.dispose();
@@ -14594,6 +14648,13 @@ a.sg-link{text-decoration:none}
         }
 
         async function loadTeamView() {
+            // First time on this page: placeholders instead of empty tables until the server answers
+            if (navigator.onLine) {
+                const mb = document.getElementById('team-members-table-body'), bb = document.getElementById('branches-table-body'), rp = document.getElementById('roles-permission-editor');
+                if (mb && !mb.children.length) mb.innerHTML = skelTr(5, 3);
+                if (bb && !bb.children.length) bb.innerHTML = skelTr(3, 2, false);
+                if (rp && !rp.children.length) rp.innerHTML = skelRows(3);
+            }
             const [{ data: members }, { data: roles }, { data: branches }, { data: perms }] = await Promise.all([
                 supabaseClient.from('business_members').select('id, username, display_name, is_owner, role_id, roles(key, label)').eq('business_id', currentTenantId),
                 supabaseClient.from('roles').select('*').eq('business_id', currentTenantId).order('is_builtin', { ascending: false }),
@@ -14656,6 +14717,7 @@ a.sg-link{text-decoration:none}
                 if (note) note.remove();
                 [...card.children].forEach(c => { if (c.tagName !== 'H2') c.style.display = ''; });
             }
+            { const l0 = document.getElementById('accountant-links-list'); if (l0 && navigator.onLine && !l0.children.length) l0.innerHTML = skelRows(2); }
             const { data, error } = await supabaseClient.rpc('my_business_links', { p_business_id: currentTenantId });
             businessAccountantLinks = error ? [] : (data || []);
             renderAccountantLinksList();
@@ -14788,6 +14850,7 @@ a.sg-link{text-decoration:none}
         async function executeAccountantSearch(q) {
             const resultsEl = document.getElementById('accountant-search-results');
             if (!resultsEl) return;
+            resultsEl.innerHTML = '<div class="shimmer-text" style="font-size:13px; padding:6px 0;">Searching...</div>';
             const { data, error } = await supabaseClient.rpc('search_accountants', { query: q });
             const results = error ? [] : (data || []);
             if (!results.length) { resultsEl.innerHTML = `<p style="font-size:13px; color:var(--text-light);">No matching accountant found.</p>`; return; }
@@ -16536,6 +16599,7 @@ a.sg-link{text-decoration:none}
             $('scn-total').textContent = 'ETB ' + money(tot);
         }
         async function load() {
+            if (navigator.onLine && !window._scnLoadedOnce && $('scn-body')) $('scn-body').innerHTML = skelTr(4, 4);   // first open: placeholders while the list comes from the server
             if (navigator.onLine && window.scnFlush) { try { await window.scnFlush(); } catch (e) { } } // send anything saved while offline first
             let data = null, error = null;
             if (navigator.onLine) {
@@ -16554,7 +16618,7 @@ a.sg-link{text-decoration:none}
                 if (window.scnSyncNote) window.scnSyncNote();
                 return;
             }
-            rows = data || [];
+            rows = data || []; window._scnLoadedOnce = true;
             if (window.scnSetStockCache) rows = window.scnSetStockCache(rows) || rows; // keep a copy for offline use
             applyOrder(); render(); initDrag();
             if (window.scnSyncNote) window.scnSyncNote();
@@ -17168,12 +17232,14 @@ a.sg-link{text-decoration:none}
     // ---- the list ----
     async function load() {
         if (!currentTenantId) return;
+        if (navigator.onLine && !window._sceLoadedOnce) { const b0 = $('sce-list'); if (b0) b0.innerHTML = skelRows(3); }   // first open: placeholders
         try { await flush(); } catch (e) { }
         if (navigator.onLine) {
             const r = await supabaseClient.from(TABLE).select('*').eq('tenant_id', currentTenantId).order('receipt_date', { ascending: false }).order('created_at', { ascending: false }).limit(500);
             if (r.error) { if (isNet(r.error)) { rows = store.get('neba_sce_rc_', []); loadErr = ''; } else { loadErr = /relation|does not exist|schema cache/i.test(r.error.message || '') ? 'Run scanned-expense-receipts.sql in Supabase (one time), then reload.' : 'Could not load expense receipts (' + r.error.message + ').'; rows = []; } }
             else { rows = r.data || []; loadErr = ''; store.set('neba_sce_rc_', rows.slice(0, 80)); }
         } else { rows = store.get('neba_sce_rc_', []); loadErr = ''; }
+        window._sceLoadedOnce = true;
         render(); window.sceVatEnsure(false);
     }
     const isoDay = x => /^\d{4}-\d{2}-\d{2}/.test(x || '') ? String(x).slice(0, 10) : '';
@@ -19538,11 +19604,12 @@ function buildSteps() {
         if (!box || !sum) return;
         if (window.MLY_DEMO) { box.innerHTML = ''; sum.textContent = 'Not available in the demo shop.'; return; }
         if (!navigator.onLine) { box.innerHTML = ''; sum.textContent = 'Connect to the internet to see your devices.'; return; }
-        sum.textContent = 'Loading...'; box.innerHTML = '';
+        sum.innerHTML = '<span class="shimmer-text">Loading...</span>'; box.innerHTML = skelRows(2);
         try {
             var owner = !!currentIsOwner, myDev = deviceId();
             var res = [await supabaseClient.rpc('list_devices', { p_tenant: String(currentTenantId) })];
             var devs = res[0].data, err = res[0].error;
+            box.innerHTML = '';
             if (err) { sum.textContent = 'Could not load devices. Please try again later.'; console.warn('Devices:', err); return; }
             devs = devs || [];
             if (ttl) ttl.textContent = owner ? 'Devices in this shop' : 'Your devices';
@@ -19559,7 +19626,7 @@ function buildSteps() {
                     (who ? '<div class="sg-hint" style="margin:2px 0 0;">' + h(who) + '</div>' : '') + '</div>' +
                     '<div class="sg-hint" style="margin:0; text-align:right; flex-shrink:0;">Last used<br>' + h(when(d.last_seen)) + '</div></div>';
             }).join('');
-        } catch (e) { sum.textContent = 'Could not load devices. Please try again later.'; console.warn('Devices:', e); }
+        } catch (e) { box.innerHTML = ''; sum.textContent = 'Could not load devices. Please try again later.'; console.warn('Devices:', e); }
     };
 })();
 </script>
@@ -19612,6 +19679,9 @@ function buildSteps() {
         const row = document.getElementById('summary-time-row'); if (!row) return;
         row.style.display = 'none';
         if (window.MLY_DEMO || typeof currentTenantId === 'undefined' || !currentTenantId || typeof currentIsOwner === 'undefined' || !currentIsOwner || !navigator.onLine) return;
+        let sk = document.getElementById('summary-time-skel');
+        if (!sk) { sk = document.createElement('div'); sk.id = 'summary-time-skel'; sk.style.cssText = 'margin-top:18px; border-top:1px solid var(--border); padding-top:14px;'; sk.innerHTML = '<span class="skel" style="height:14px; width:55%;"></span><span class="skel" style="height:36px; width:60%; margin-top:10px;"></span>'; row.parentNode.insertBefore(sk, row); }
+        sk.style.display = '';
         try {
             const { data, error } = await supabaseClient.rpc('get_summary_time', { p_tenant: String(currentTenantId) });
             if (error) throw error;
@@ -19621,7 +19691,7 @@ function buildSteps() {
             document.getElementById('summary-time-input').value = toPhoneTime(saved.time, saved.tz);
             paintHint();
             row.style.display = '';
-        } catch (e) { console.warn('Closing report time is not available yet', e); }   // stays hidden until closing-report-time.sql has been run
+        } catch (e) { console.warn('Closing report time is not available yet', e); } finally { sk.style.display = 'none'; }   // stays hidden until closing-report-time.sql has been run
     };
 
     async function save(hhmm, doneText) {
@@ -20144,5 +20214,68 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
 })();
 </script>
 
+<script>
+/* "Working..." state for buttons that need the internet: the button is disabled (so it cannot be tapped twice), shimmers,
+   and says Working... until the action finishes. The button's own text is only hidden, never changed.
+   Confirm / prompt pop-ups pause it, so "Are you sure?" is not shown over a busy button. */
+(function () {
+    var NAMES = ['handleSignIn', 'handleSignUp', 'signInWithGoogle', 'handleForgotPassword', 'handleSetNewPassword', 'completeProfileSetup',
+        'submitCashHandover', 'decideCashHandover', 'deleteCashHandover',
+        'submitAddBranch', 'submitEditBranch', 'promptCloseBranch', 'reopenBranch',
+        'submitAddMember', 'submitEditMember', 'promptResetPassword', 'promptRemoveMember', 'loginAsEmployee', 'returnToOwnerAccount',
+        'saveRolePermissions', 'deleteRole', 'submitAddRole', 'ufCreateRequest', 'ufCheckStatus',
+        'saveSecurityAccount', 'deleteMyShop', 'exportBackupData',
+        'sendAccountantLinkRequest', 'respondToBusinessLink', 'decideReprint', 'pmRequestReprint',
+        'mlyPushTest', 'mlySaveSummaryTime', 'mlyResetSummaryTime'];
+    var cur = null;
+    function setBusy(st, on) {
+        var b = st.btn; if (!b) return;
+        if (on) {
+            if (b.getAttribute('data-mly-busy')) return;
+            try { b.style.setProperty('--mly-busy-color', getComputedStyle(b).color); } catch (e) { }
+            b.setAttribute('data-mly-working', (typeof currentLang !== 'undefined' && currentLang === 'am') ? 'በመስራት ላይ…' : 'Working…');
+            b.setAttribute('data-mly-busy', '1'); st.dis = b.disabled; b.disabled = true; b.classList.add('mly-busy');
+        } else {
+            if (!b.getAttribute('data-mly-busy')) return;
+            b.removeAttribute('data-mly-busy'); b.disabled = st.dis; b.classList.remove('mly-busy'); b.style.removeProperty('--mly-busy-color');
+        }
+    }
+    function wrap(name) {
+        var orig = window[name]; if (typeof orig !== 'function' || orig.__mlyBusy) return;
+        var w = function () {
+            var a = arguments, btn = null;
+            try {
+                var ev = (a[0] && a[0].target && a[0].type) ? a[0] : window.event;
+                if (ev) btn = ev.submitter || (ev.target && ev.target.closest ? ev.target.closest('button') : null) || (ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? ev.currentTarget : null);
+            } catch (e) { }
+            if (btn && btn.getAttribute('data-mly-busy')) return;   // already working: ignore a second tap
+            var st = null, end = function () { };
+            if (btn) {
+                st = { btn: btn, done: false, dis: btn.disabled };
+                end = function () { st.done = true; setBusy(st, false); if (cur === st) cur = null; };
+                setBusy(st, true); cur = st;   // busy BEFORE the action starts, so a confirm pop-up opened by it can pause it
+            }
+            var r;
+            try { r = orig.apply(this, a); } catch (e) { end(); throw e; }
+            if (st) { if (r && typeof r.then === 'function') r.then(end, end); else end(); }   // not an async action: nothing to wait for
+            return r;
+        };
+        w.__mlyBusy = true; window[name] = w;
+    }
+    function wrapDialog(name) {
+        var o = window[name]; if (typeof o !== 'function' || o.__mlyBusy) return;
+        var w = function () {
+            var s = cur; if (s && !s.done) setBusy(s, false);
+            var r = o.apply(this, arguments);
+            if (r && typeof r.then === 'function') r.then(function (v) { if (s && !s.done && v) setBusy(s, true); }, function () { });
+            return r;
+        };
+        w.__mlyBusy = true; window[name] = w;
+    }
+    function install() { NAMES.forEach(wrap); ['uiConfirm', 'uiPrompt'].forEach(wrapDialog); }
+    install();
+    window.addEventListener('load', install);
+})();
+</script>
 </body>
 </html>
