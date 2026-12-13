@@ -1797,9 +1797,9 @@ a.sg-link{text-decoration:none}
 <div class="sg-head"><button type="button" class="sg-back" onclick="closeSettingsPage()" aria-label="Back">&#8249;</button><span>Plan &amp; billing</span></div>
 <div class="card" id="plans-settings-card">
 <h2 style="border:none; margin-bottom:10px;">Plan</h2>
-<p id="plans-settings-current" class="sg-hint"></p>
-<button type="button" class="btn" onclick="openUpgradeRequest('')">View plans</button>
+<p id="plans-settings-current" class="sg-hint" style="margin-bottom:0;"></p>
 </div>
+<div id="uf-inline" class="uf-inline"></div>
 <div class="card" id="plans-history-card">
 <h2 style="border:none; margin-bottom:10px;">Payment history</h2>
 <div id="plans-history-list" class="sg-sub" style="font-size:13px;"></div>
@@ -2900,7 +2900,7 @@ a.sg-link{text-decoration:none}
                 return h;
             }
 
-            function toast(text, type, ms) {
+            function toast(text, type, ms, action) {
                 type = type || 'info';
                 text = String(text);
                 if (type === 'success') text = text.replace(/\s*\u2713\s*/g, '. ').replace(/\.\s*\.\s*$/, '.').trim();
@@ -2914,7 +2914,15 @@ a.sg-link{text-decoration:none}
                 const tx = document.createElement('span'); tx.className = 'mly-toast-text'; tx.textContent = text;
                 const x = document.createElement('button'); x.type = 'button'; x.className = 'mly-toast-x';
                 x.setAttribute('aria-label', tr('ui.close', 'Close')); x.textContent = '\u00d7';
-                el.appendChild(ic); el.appendChild(tx); el.appendChild(x);
+                el.appendChild(ic); el.appendChild(tx);
+                // Optional action button inside the notice (used for Undo after deleting something).
+                if (action && typeof action.run === 'function') {
+                    const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'mly-toast-act';
+                    ab.textContent = action.label || 'Undo';
+                    ab.addEventListener('click', function (ev) { ev.stopPropagation(); ab.disabled = true; remove(); try { action.run(); } catch (e) { console.error(e); } });
+                    el.appendChild(ab);
+                }
+                el.appendChild(x);
                 h.appendChild(el);
 
                 const life = ms || (type === 'success' ? 3500 : Math.min(12000, 5000 + text.length * 45));
@@ -3006,9 +3014,10 @@ a.sg-link{text-decoration:none}
                 'Role Deleted': ['Role deleted.']
             };
 
-            function noteToast(title, msg) {
+            function noteToast(title, msg, undo) {
                 const e = NOTE_TOASTS[title];
                 if (!e) { toast(String(title), 'info'); return; }
+                const act = typeof undo === 'function' ? { label: (typeof currentLang !== 'undefined' && currentLang === 'am') ? '\u1240\u1209\u1260\u1235' : 'Undo', run: undo } : null;
                 let text = e[0];
                 if (e[1]) {
                     text = text.replace(/\s*\u2713/, '');
@@ -3017,7 +3026,7 @@ a.sg-link{text-decoration:none}
                     const owed = /ETB ([\d,]+(?:\.\d+)?) owed/.exec(String(msg || ''));
                     if (owed) text += '\nETB ' + owed[1] + ' is still not paid.';
                 }
-                toast(text, (e[1] || /\u2713/.test(e[0])) ? 'success' : 'info');
+                toast(text, (e[1] || /\u2713/.test(e[0])) ? 'success' : 'info', act ? 8000 : undefined, act);
             }
 
             // ---- Yes/No and "type something" dialogs ----
@@ -3404,7 +3413,7 @@ a.sg-link{text-decoration:none}
         //   Computer : one page with the length switch on top and the plans side by side -> choose -> payment page.
         // A plan's price is PRICE PER MONTH. The server works out the real amount; the numbers here are only for display.
         // ---------------------------------------------------------------
-        const UF = { plans: [], discounts: { 3: 0, 6: 10, 12: 20 }, currentPlanId: null, planId: null, months: 6, branches: 1, multi: false, openBranches: 0, maxBranches: 1, feature: '', req: null, phone: false, open: {}, busy: false, timer: null };
+        const UF = { inline: true, nextFeature: '', plans: [], discounts: { 3: 0, 6: 10, 12: 20 }, currentPlanId: null, planId: null, months: 6, branches: 1, multi: false, openBranches: 0, maxBranches: 1, feature: '', req: null, phone: false, open: {}, busy: false, timer: null };
         const UF_MONTHS = [3, 6, 12];
         const ufMoney = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
         const ufMonthsText = m => m === 12 ? '1 year' : m + ' months';
@@ -3544,10 +3553,22 @@ a.sg-link{text-decoration:none}
 .uf-extra { font-size: 12px; color: var(--accent); margin-top: 2px; }
 .uf-plan.off, .uf-pcard.off { opacity: .55; }
 .uf-plan.off { cursor: default; }
-@media (max-width: 720px) { .uf-pc-pay { grid-template-columns: 1fr; } }`;
+@media (max-width: 720px) { .uf-pc-pay { grid-template-columns: 1fr; } }
+#uf-inline { position: relative; color: var(--text); margin: 0 0 14px; }
+#uf-inline *, #uf-inline *::before, #uf-inline *::after { box-sizing: border-box; }
+#uf-inline .uf-top { position: static; padding: 0 0 10px; background: transparent; }
+#uf-inline .uf-top:has(.uf-back[onclick*="ufClose"]) { display: none; }
+#uf-inline .uf-pc-x { display: none; }
+#uf-inline .uf-pc { padding: 4px 0 8px; }
+#uf-inline .uf-pc-head h2 { font-size: 24px; }
+#uf-inline .uf-list { padding: 4px 0 8px; }
+#uf-inline .uf-pay { padding: 4px 0 8px; }
+#uf-inline .uf-brwrap { padding: 6px 0 0; }
+#uf-inline .uf-sheet { z-index: 1950; } #uf-inline .uf-dim { z-index: 1940; }`;
             document.head.appendChild(st);
         }
         function ufEl() {
+            if (UF.inline) { const inl = document.getElementById('uf-inline'); if (inl) return inl; }
             let el = document.getElementById('upgrade-flow');
             if (!el) { el = document.createElement('div'); el.id = 'upgrade-flow'; document.body.appendChild(el); ufBindSwipe(el); }
             document.body.style.overflow = 'hidden';
@@ -3593,17 +3614,29 @@ a.sg-link{text-decoration:none}
         }
         function ufClose() {
             if (UF.timer) { clearInterval(UF.timer); UF.timer = null; }
+            // On the Plan & billing page the plans stay on screen: closing the payment step just goes back to the plan list.
+            if (UF.inline && document.getElementById('uf-inline')) { if (UF.plans.length) { UF.req = null; if (UF.phone) ufPhonePlans(); else ufPcPlans(); } return; }
             const el = document.getElementById('upgrade-flow'); if (el) el.remove();
             document.body.style.overflow = '';
         }
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('upgrade-flow')) ufClose(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('upgrade-flow') && !UF.inline) ufClose(); });
 
         // ---- entry: loads the plans, then shows the phone or the computer version
-        async function openUpgradeRequest(f) {
+        // The plans now live directly inside Settings > Plan & billing (payment history sits below them).
+        // Anything that used to open the full-screen upgrade page lands there instead.
+        function openUpgradeRequest(f) {
             try { mlyTrack('upgrade_opened', { feature: String(f || '') }); } catch (e) { }
             closeUpgradeModal();
+            UF.nextFeature = String(f || '');
+            const vs = document.getElementById('view-settings');
+            if (vs && vs.classList.contains('active') && _sgOpen === 'plan') { const ff = UF.nextFeature; UF.nextFeature = ''; return ufLoadInline(ff); }
+            switchView('settings'); openSettingsPage('plan');   // opening the page loads the plans (see openSettingsPage)
+        }
+        async function ufLoadInline(f) {
             UF.feature = String(f || '').replace(/[^a-z0-9_]/gi, ''); UF.req = null; UF.planId = null; UF.open = {}; UF.busy = false;
-            if (!navigator.onLine) { alert('Connect to the internet to upgrade your plan.'); return; }
+            if (UF.timer) { clearInterval(UF.timer); UF.timer = null; }
+            if (!currentIsOwner || !document.getElementById('uf-inline')) return;
+            if (!navigator.onLine) { ufEl().innerHTML = '<p class="sg-hint">Connect to the internet to upgrade your plan.</p>'; return; }
             UF.phone = window.matchMedia('(max-width: 720px)').matches;
             ufInjectCss();
             const el = ufEl();
@@ -3746,7 +3779,7 @@ a.sg-link{text-decoration:none}
         async function ufCreateRequest() {
             if (UF.busy) return false;
             UF.busy = true;
-            const btns = document.querySelectorAll('#upgrade-flow .uf-cta, #upgrade-flow .pick'); btns.forEach(b => { b.disabled = true; });
+            const btns = document.querySelectorAll('#upgrade-flow .uf-cta, #upgrade-flow .pick, #uf-inline .uf-cta, #uf-inline .pick'); btns.forEach(b => { b.disabled = true; });
             try {
                 UF.req = await callEdgeFunction('request-upgrade', { action: 'request', businessId: currentTenantId, planId: UF.planId, months: UF.months, branches: UF.multi ? UF.branches : null, featureKey: UF.feature || null });
                 UF.busy = false; return true;
@@ -3885,6 +3918,7 @@ a.sg-link{text-decoration:none}
             sgSyncHeader(pg);
             if (id === 'notifications' && typeof window.mlyPushPaint === 'function') window.mlyPushPaint();
             if (id === 'notifications' && typeof window.mlySummaryPaint === 'function') window.mlySummaryPaint();
+            if (id === 'plan') { const ff = UF.nextFeature || ''; UF.nextFeature = ''; ufLoadInline(ff); }   // the plans show right here, payment history below
             if (id === 'security') { fillSecurityFields(); if (window.mlyLoadDevices) window.mlyLoadDevices(); }
             if (id === 'team' && typeof loadTeamView === 'function') Promise.resolve(loadTeamView()).catch(e => console.error('loadTeamView', e));
             if (!sgIsPhone()) window.scrollTo(0, 0);
@@ -5525,6 +5559,7 @@ a.sg-link{text-decoration:none}
         function startProfileSetup() {
             signupProfileMode = true;
             document.documentElement.classList.remove('mly-resume'); // never hide these pages behind the loading screen
+            document.documentElement.classList.remove('mly-data-loading'); { const sh = document.getElementById('app-shell'); if (sh) sh.style.display = 'none'; }
             document.getElementById('auth-overlay').style.display = 'flex';
             showAuthView('signup'); applySignupProfileMode();
         }
@@ -5539,8 +5574,21 @@ a.sg-link{text-decoration:none}
             signupGoPage(1);
         }
         function signupGoPage(n) {
-            document.getElementById('auth-su-p1').style.display = n === 1 ? 'block' : 'none';
-            document.getElementById('auth-su-p2').style.display = n === 2 ? 'block' : 'none';
+            const _p1 = document.getElementById('auth-su-p1'), _p2 = document.getElementById('auth-su-p2');
+            const _prev = _p2.style.display === 'block' ? 2 : 1;
+            _p1.style.display = n === 1 ? 'block' : 'none';
+            _p2.style.display = n === 2 ? 'block' : 'none';
+            // Next page slides in from the right; going back slides in from the left.
+            try {
+                const sv = document.getElementById('auth-signup-view');
+                if (_prev !== n && sv && sv.style.display === 'block' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    const inc = n === 1 ? _p1 : _p2, dir = n > _prev ? 1 : -1, prevOv = sv.style.overflow;
+                    sv.style.overflow = 'hidden';
+                    const a = inc.animate([{ transform: 'translateX(' + (dir * 100) + '%)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+                    const fin = () => { sv.style.overflow = prevOv; };
+                    a.onfinish = fin; a.oncancel = fin;
+                }
+            } catch (e) { }
             const s = document.getElementById('auth-su-step'); if (s) s.textContent = n === 1 ? (signupProfileMode ? 'Step 1 of 2: your phone number' : 'Step 1 of 2: your login details') : 'Step 2 of 2: about your shop';
             const bar = document.getElementById('auth-su-bar'); if (bar) bar.style.width = n === 1 ? '50%' : '100%';
             document.getElementById('auth-error').style.display = 'none';
@@ -5672,7 +5720,27 @@ a.sg-link{text-decoration:none}
             await onLoginSuccess(data.user, false);
         }
 
+        // Shows "Signing out…" on the Sign Out button (or a small pill if that button is not on screen) until the page reloads.
+        function mlyShowSigningOut() {
+            if (window.__mlySigningOutShown) return; window.__mlySigningOutShown = true;
+            const txt = (typeof currentLang !== 'undefined' && currentLang === 'am') ? 'በመውጣት ላይ…' : 'Signing out\u2026';
+            let seen = false;
+            document.querySelectorAll('button[onclick*="handleSignOut(true)"], button[onclick*="settingsSignOut"]').forEach(b => {
+                const r = b.getBoundingClientRect(); if (!b.offsetParent) return;
+                if (r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight) seen = true;
+                b.disabled = true;
+                const sp = b.querySelector('[data-i18n]');
+                if (sp) { sp.removeAttribute('data-i18n'); sp.textContent = txt; } else { b.removeAttribute('data-i18n'); b.textContent = txt; }
+            });
+            if (!seen) {
+                const pill = document.createElement('div');
+                pill.setAttribute('role', 'status');
+                pill.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100000;background:var(--primary,#171B34);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);';
+                pill.textContent = txt; document.body.appendChild(pill);
+            }
+        }
         async function handleSignOut(deliberate) {
+            if (deliberate === true) { try { mlyShowSigningOut(); } catch (e) { } }
             // Only when the person chose to sign out: nothing they were in the middle of comes back at the next sign-in.
             if (deliberate === true) { try { mlyResumeForget(); } catch (e) { } }
             if (deliberate === true) { try { await mlyPushOnSignOut(); } catch (e) { } }
@@ -5755,6 +5823,9 @@ a.sg-link{text-decoration:none}
             loadOfflineQueue();
             loadFailedOps();
             document.getElementById('auth-overlay').style.display = 'none';
+            // Go straight to the skeleton loader: show the app frame with shimmer blocks while the shop's details are fetched,
+            // instead of an empty page until bootApp() runs.
+            try { if (!mlyEarlyBooted && document.getElementById('app-shell').style.display !== 'flex') { document.getElementById('app-shell').style.display = 'flex'; document.documentElement.classList.add('mly-data-loading'); } } catch (e) { }
             setLanguage(currentLang);
             setCalendarPref(currentCalendarPref);
 
@@ -5847,6 +5918,7 @@ a.sg-link{text-decoration:none}
             }
             if (['inactive', 'suspended', 'cancelled'].includes(biz.subscription_status)) {
                 document.getElementById('inactive-overlay').style.display = 'flex';
+                document.documentElement.classList.remove('mly-data-loading');
                 return;
             }
 
@@ -6402,6 +6474,7 @@ a.sg-link{text-decoration:none}
             document.getElementById('app-shell').style.display = 'flex';
             { const ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'none'; }
             document.documentElement.classList.remove('mly-resume'); // loading screen off as soon as the app is on screen
+            if (loadedFromCache) document.documentElement.classList.remove('mly-data-loading');
             updateOfflineBanner();
             checkImpersonationBanner();
             checkAdminImpersonationBanner();
@@ -7349,7 +7422,7 @@ a.sg-link{text-decoration:none}
 
         // --- NOTIFICATION ENGINE ---
         function addNotification(title, msg, details = "") {
-            try { mlyUI.noteToast(title, msg); } catch (e) { }
+            try { const _u = window.__mlyUndoNext; window.__mlyUndoNext = null; mlyUI.noteToast(title, msg, _u); } catch (e) { }
             // Saved in English with an exact timestamp; renderNotifications() shows it in the app's current language and calendar.
             const stampedMsg = `${msg} (by ${currentUsername || 'unknown'})`;
             const notif = { id: Date.now(), title: title, msg: stampedMsg, details, date: new Date().toISOString(), read: false };
@@ -8976,14 +9049,19 @@ a.sg-link{text-decoration:none}
             });
 
             let tbody = document.getElementById('item-performance-tbody');
+            // Remember where every row is now, so the rows can be seen gliding to their new places after the sort.
+            const _ipFirst = new Map();
+            if (tbody) tbody.querySelectorAll('tr[data-k]').forEach(r => _ipFirst.set(r.getAttribute('data-k'), r.getBoundingClientRect().top));
             if(tbody) {
                 tbody.innerHTML = '';
                 if(analysisItemArr.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 24px; color: var(--text-light);">No data available for selected period.</td></tr>`;
                     return;
                 }
+                const _ipSeen = {};
                 analysisItemArr.forEach(i => {
-                    tbody.innerHTML += `<tr style="transition: background 0.2s;" onmouseover="this.style.background='#F4F5F8'" onmouseout="this.style.background='transparent'">
+                    const _ipN = _ipSeen[i.desc] = (_ipSeen[i.desc] || 0) + 1;
+                    tbody.innerHTML += `<tr data-k="${escHtml(i.desc)}#${_ipN}" style="transition: background 0.2s;" onmouseover="this.style.background='#F4F5F8'" onmouseout="this.style.background='transparent'">
                         <td style="border-bottom: 1px solid #ECEDF2; padding: 12px 14px;"><strong>${escHtml(i.desc)}</strong></td>
                         <td style="border-bottom: 1px solid #ECEDF2; padding: 12px 14px;"><span style="padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; background:${i.speed==='Fast Moving'?'#DCEBE2':i.speed==='Medium Moving'?'#F3E4CC':'#F1DCD8'}; color:${i.speed==='Fast Moving'?'#1F7A54':i.speed==='Medium Moving'?'#A9752F':'#B23A2E'};">${i.speed}</span></td>
                         <td class="num" style="border-bottom: 1px solid #ECEDF2; padding: 12px 14px;">${i.freq}</td>
@@ -8994,6 +9072,23 @@ a.sg-link{text-decoration:none}
                         <td class="num" style="border-bottom: 1px solid #ECEDF2; padding: 12px 14px;">${i.roi.toFixed(1)}%</td>
                     </tr>`;
                 });
+                // Animated sorting: each row slides from its old position to its new one.
+                try {
+                    if (_ipFirst.size && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        tbody.querySelectorAll('tr[data-k]').forEach(r => {
+                            const was = _ipFirst.get(r.getAttribute('data-k')); if (was == null) return;
+                            const dy = was - r.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
+                            const ms = Math.round(520 + Math.min(Math.abs(dy) / 3, 520));
+                            r.style.position = 'relative'; r.style.zIndex = '1';
+                            const a = r.animate([
+                                { transform: 'translateY(' + dy + 'px)', backgroundColor: '#FBF3DC', boxShadow: '0 4px 14px rgba(23,27,52,.18)' },
+                                { transform: 'translateY(0)', backgroundColor: 'rgba(251,243,220,0)', boxShadow: '0 0 0 rgba(23,27,52,0)' }
+                            ], { duration: ms, easing: 'cubic-bezier(.22,.8,.24,1)' });
+                            const done = () => { r.style.position = ''; r.style.zIndex = ''; };
+                            a.onfinish = done; a.oncancel = done;
+                        });
+                    }
+                } catch (e) { }
             }
         }
 
@@ -9486,9 +9581,10 @@ a.sg-link{text-decoration:none}
             if (!(await uiConfirm('Delete this money transfer? Your balances will go back to how they were before it.', { danger: true, yes: 'Yes, delete', no: 'No, keep it' }))) return;
             const idx = state.journal.findIndex(j => j.id === id);
             if (idx === -1) return;
-            state.journal.splice(idx, 1);
+            const _fRemoved = state.journal.splice(idx, 1)[0];
             queueWrite({ kind: 'delete', table: 'journal_entries', id });
             cacheStateLocally();
+            mlyArmUndo(mlyUndoJournal(_fRemoved, idx, null, function () { try { launchLiquidVaultDrillDown(); } catch (e) { } renderAnalyticalDashboards(); }));
             addNotification('Fund Transfer Deleted', `Voucher ${id} removed.`);
             launchLiquidVaultDrillDown();
             renderAnalyticalDashboards();
@@ -10971,11 +11067,13 @@ a.sg-link{text-decoration:none}
             }
 
             if(!(await uiConfirm(`Move [${item.category}] ${item.desc} to Trash?\n\nIt will disappear from ALL branches, because products are shared by every branch.`, { danger: true, yes: 'Yes, move to Trash', no: 'No' }))) return;
+            await mlyRowLeave('executeVoidProductState(' + idx + ')');   // the row slides away before the product is removed
             const trashEntry = { id: `INV-${Date.now()}`, type: 'inventory', data: item, deletedAt: new Date().toISOString() };
             state.trash.push(trashEntry);
             state.inventory.splice(idx, 1);
             queueWrite({ kind: 'delete', table: 'inventory_items', id: item.id }); // cascades to inventory_lots in ALL branches automatically
             queueWrite({ kind: 'insert', table: 'trash', row: toDbTrash(trashEntry) });
+            mlyArmUndo(mlyUndoTrash(trashEntry.id, 'inventory'));
             addNotification('Inventory Deleted', `[${item.category}] ${item.desc} moved to trash.`);
             renderPerpetualInventoryTable();
         }
@@ -11032,7 +11130,7 @@ a.sg-link{text-decoration:none}
                         return alert("This purchase basket can't be deleted because stock from at least one item has already been transferred to another branch. Transfer it back first, or delete the transfer record instead.");
                     }
                 }
-                if (!(await uiConfirm(t('warn.void_pur_group').replace('{n}', groupRows.length), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return;
+                if (!(await uiConfirm(t('warn.void_pur_group').replace('{n}', groupRows.length), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return; await mlyRowLeave("deletePurchase('" + id + "')");
 
                 groupRows.forEach(row => {
                     let item = state.inventory.find(i => `[${i.category}] ${i.desc}` === row.desc || i.desc === row.desc);
@@ -11064,12 +11162,13 @@ a.sg-link{text-decoration:none}
                 removedJournalIds.forEach(jid => queueWrite({ kind: 'delete', table: 'journal_entries', id: jid }));
                 queueWrite({ kind: 'insert', table: 'trash', row: toDbTrash(state.trash[state.trash.length - 1]) });
 
+                mlyArmUndo(mlyUndoTrash(state.trash[state.trash.length - 1].id, 'purchase'));
                 addNotification('Multi-Item Purchase Voided', `${groupRows.length}-item basket from ${pur.supplier} reversed and trashed.`);
                 renderPurchaseLogTable(); renderAnalyticalDashboards();
                 return;
             }
 
-            if(!(await uiConfirm(t('warn.void_pur_single'), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return;
+            if(!(await uiConfirm(t('warn.void_pur_single'), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return; await mlyRowLeave("deletePurchase('" + id + "')");
             let idx = state.purchaseLog.findIndex(p => p.id === id); if(idx===-1) return;
             let jv = state.journal.find(j => j.id === id);
 
@@ -11106,6 +11205,7 @@ a.sg-link{text-decoration:none}
             removedJournalIds.forEach(jid => queueWrite({ kind: 'delete', table: 'journal_entries', id: jid }));
             queueWrite({ kind: 'insert', table: 'trash', row: toDbTrash(state.trash[state.trash.length - 1]) });
 
+            mlyArmUndo(mlyUndoTrash(state.trash[state.trash.length - 1].id, 'purchase'));
             addNotification('Purchase Voided', `Inward log ${id} reversed and trashed.`, `Voided: ${pur.qty}x ${pur.desc} from ${pur.supplier}`);
             renderPurchaseLogTable(); renderAnalyticalDashboards();
         }
@@ -11117,7 +11217,7 @@ a.sg-link{text-decoration:none}
 
             if (sale.groupId) {
                 const groupRows = state.salesLog.filter(s => s.groupId === sale.groupId);
-                if (!(await uiConfirm(t('warn.void_sale_group').replace('{n}', groupRows.length), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return;
+                if (!(await uiConfirm(t('warn.void_sale_group').replace('{n}', groupRows.length), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return; await mlyRowLeave("deleteSale('" + id + "')");
 
                 groupRows.forEach(row => {
                     let item = state.inventory.find(i => `[${i.category}] ${i.desc}` === row.desc);
@@ -11146,12 +11246,13 @@ a.sg-link{text-decoration:none}
                 removedJournalIds.forEach(jid => queueWrite({ kind: 'delete', table: 'journal_entries', id: jid }));
                 queueWrite({ kind: 'insert', table: 'trash', row: toDbTrash(state.trash[state.trash.length - 1]) });
 
+                mlyArmUndo(mlyUndoTrash(state.trash[state.trash.length - 1].id, 'sale'));
                 addNotification('Multi-Item Sale Voided', `${groupRows.length}-item basket for ${sale.customer} reversed and trashed.`);
                 renderSalesLogTable(); renderAnalyticalDashboards();
                 return;
             }
 
-            if(!(await uiConfirm(t('warn.void_sale_single'), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return;
+            if(!(await uiConfirm(t('warn.void_sale_single'), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return; await mlyRowLeave("deleteSale('" + id + "')");
             let idx = state.salesLog.findIndex(s => s.id === id); if(idx===-1) return;
             let jv = state.journal.find(j => j.id === id);
             
@@ -11180,6 +11281,7 @@ a.sg-link{text-decoration:none}
             removedJournalIds.forEach(jid => queueWrite({ kind: 'delete', table: 'journal_entries', id: jid }));
             queueWrite({ kind: 'insert', table: 'trash', row: toDbTrash(state.trash[state.trash.length - 1]) });
 
+            mlyArmUndo(mlyUndoTrash(state.trash[state.trash.length - 1].id, 'sale'));
             addNotification('Sale Voided', `Transaction ${id} reversed and trashed.`, `Voided: ${sale.qty}x ${sale.desc} to ${sale.customer}`);
             renderSalesLogTable(); renderAnalyticalDashboards();
         }
@@ -11189,6 +11291,7 @@ a.sg-link{text-decoration:none}
             if (blockIfBranchClosed(state.expenseLog[idx].branchId, 'voided')) return false;
             const linked = !!(window.sceHasReceipt && window.sceHasReceipt(id));
             if(!(opts && opts.silent) && !(await uiConfirm('Void (cancel) this expense? Your accounts will go back to how they were before it.' + (linked ? ' The scanned receipt linked to it will be deleted too.' : ''), { danger: true, yes: 'Yes, void it', no: 'No, keep it' }))) return false;
+            if (!(opts && opts.silent)) { await mlyRowLeave("deleteExpense('" + id + "')"); idx = state.expenseLog.findIndex(e => e.id === id); if (idx === -1) return false; }
             let exp = state.expenseLog[idx], jv = state.journal.find(j => j.id === id);
             
             state.trash.push({ id, type: 'expense', data: exp, journal: jv, deletedAt: new Date().toISOString() });
@@ -11199,6 +11302,7 @@ a.sg-link{text-decoration:none}
             queueWrite({ kind: 'delete', table: 'journal_entries', id });
             queueWrite({ kind: 'insert', table: 'trash', row: toDbTrash(state.trash[state.trash.length - 1]) });
 
+            if (!(opts && opts.silent)) mlyArmUndo(mlyUndoTrash(id, 'expense'));
             addNotification('Expense Voided', `Ledger entry ${id} trashed.`, `Voided: ETB ${exp.amount} for ${exp.memo}`);
             renderExpenseLogTable(); renderAnalyticalDashboards();
             try { if (window.sceOnExpenseVoided) await window.sceOnExpenseVoided(id); } catch (e) { } // the scanned receipt linked to this expense goes too
@@ -14308,9 +14412,12 @@ a.sg-link{text-decoration:none}
             if (idx === -1) return;
             if (blockIfBranchClosed(state.journal[idx].branchId, 'deleted')) return;
             if (!(await uiConfirm('Delete this journal entry? This cannot be undone. If it was wrong, add a corrected entry after.', { danger: true, yes: 'Yes, delete', no: 'No, keep it' }))) return;
-            state.journal.splice(idx, 1);
+            await mlyRowLeave("deleteJournalVoucher('" + id + "')");
+            const _jIdx = state.journal.findIndex(j => j.id === id); if (_jIdx === -1) return;
+            const _jRemoved = state.journal.splice(_jIdx, 1)[0];
             queueWrite({ kind: 'delete', table: 'journal_entries', id });
             renderHistoricalJournalsTable();
+            mlyArmUndo(mlyUndoJournal(_jRemoved, _jIdx, 'journal-table-body', renderHistoricalJournalsTable));
             addNotification('Journal Entry Deleted', `Voucher ${id} removed.`);
         }
 
@@ -20275,6 +20382,181 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
     function install() { NAMES.forEach(wrap); ['uiConfirm', 'uiPrompt'].forEach(wrapDialog); }
     install();
     window.addEventListener('load', install);
+})();
+</script>
+<style id="mly-ux-css">
+/* ---- Sliding highlight for the side-bar tabs ---- */
+nav { position: relative; }
+nav button { position: relative; z-index: 1; }
+#nav-indicator { position: absolute; left: 0; right: 0; top: 0; height: 0; background: var(--secondary); border-left: 3px solid var(--accent); z-index: 0; pointer-events: none; opacity: 0; will-change: transform, height; }
+html.mly-nav-slide nav button.active { background: transparent; border-left-color: transparent; }
+
+/* ---- Notification card grows out of the bell ---- */
+.notif-panel { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; transform: scale(.5); transform-origin: var(--nx, 92%) var(--ny, -24px); transition: transform .26s cubic-bezier(.2, .9, .25, 1), opacity .18s ease, visibility 0s linear .26s; }
+.notif-panel.active { visibility: visible; opacity: 1; pointer-events: auto; transform: scale(1); transition-delay: 0s; }
+
+/* ---- Menu button morphs into an X while the side bar is open (computer screens) ---- */
+.mly-burger line { transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; transform-box: fill-box; transform-origin: center; }
+@media (min-width: 769px) {
+  .mly-burger.is-x line:nth-child(1) { opacity: 0; transform: scaleX(0); }
+  .mly-burger.is-x line:nth-child(2) { transform: translateY(6px) rotate(45deg); }
+  .mly-burger.is-x line:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+}
+
+/* ---- Undo button inside a notice ---- */
+.mly-toast-act { flex: 0 0 auto; align-self: center; background: transparent; border: 1px solid var(--accent, #A9752F); color: var(--accent, #A9752F); font: inherit; font-weight: 700; font-size: 13px; border-radius: 8px; padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+.mly-toast-act:hover { background: var(--accent, #A9752F); color: #fff; }
+.mly-toast-act:disabled { opacity: .5; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .notif-panel, .mly-burger line { transition: none; }
+}
+</style>
+<script id="mly-ux-js">
+(function () {
+    'use strict';
+    var reduce = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+    /* ============ Delete: row leaves, Undo brings it back ============ */
+    // Every row gets a key from its text (plus a counter for identical rows) so it can be recognised after the table is redrawn.
+    function mlyRowSnapshot(tb) {
+        var snap = new Map(), seen = {};
+        Array.prototype.forEach.call(tb.children, function (r) {
+            if (r.tagName !== 'TR') return;
+            var k = (r.textContent || '').replace(/\s+/g, ' ').trim(); seen[k] = (seen[k] || 0) + 1;
+            snap.set(k + '#' + seen[k], r.getBoundingClientRect().top);
+        });
+        return snap;
+    }
+    // After a redraw: rows that moved glide to their new place, rows that are new slide in.
+    function mlyFlipRows(tb, snap) {
+        if (reduce() || !tb || !tb.offsetParent) return;
+        var seen = {};
+        Array.prototype.forEach.call(tb.children, function (r) {
+            if (r.tagName !== 'TR') return;
+            var k = (r.textContent || '').replace(/\s+/g, ' ').trim(); seen[k] = (seen[k] || 0) + 1;
+            var was = snap.get(k + '#' + seen[k]), now = r.getBoundingClientRect().top;
+            if (was == null) {
+                r.animate([
+                    { opacity: 0, transform: 'translateX(-48px)', backgroundColor: 'rgba(31,122,84,.18)' },
+                    { opacity: 1, transform: 'translateX(0)', backgroundColor: 'rgba(31,122,84,0)' }
+                ], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+            } else if (Math.abs(was - now) > 1) {
+                r.animate([{ transform: 'translateY(' + (was - now) + 'px)' }, { transform: 'translateY(0)' }], { duration: 340, easing: 'cubic-bezier(.22,.8,.24,1)' });
+            }
+        });
+    }
+    function armFlip(tb, snap, undo) {
+        var timer, mo = new MutationObserver(function () { mo.disconnect(); clearTimeout(timer); mlyFlipRows(tb, snap); });
+        mo.observe(tb, { childList: true });
+        timer = setTimeout(function () { mo.disconnect(); if (undo) undo(); }, 8000);
+    }
+    // Slides the row of the delete button away, then lets the caller carry on (and redraw the table).
+    window.mlyRowLeave = function (onclickStr) {
+        return new Promise(function (resolve) {
+            var done = false, fin = function () { if (done) return; done = true; resolve(); };
+            try {
+                if (reduce()) return fin();
+                var btn = Array.prototype.find.call(document.querySelectorAll('button[onclick]'), function (b) { return b.getAttribute('onclick') === onclickStr; });
+                var tr = btn && btn.closest('tr'), tb = tr && tr.parentElement;
+                if (!tr || !tb || tb.tagName !== 'TBODY' || !tr.offsetParent) return fin();
+                tr.style.pointerEvents = 'none';
+                var a = tr.animate([
+                    { opacity: 1, transform: 'translateX(0)', backgroundColor: 'rgba(178,58,46,0)' },
+                    { opacity: 0, transform: 'translateX(-56px)', backgroundColor: 'rgba(178,58,46,.16)' }
+                ], { duration: 300, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
+                // if the redraw never happens (the delete was stopped), the row comes back by itself
+                armFlip(tb, mlyRowSnapshot(tb), function () { try { a.cancel(); } catch (e) { } tr.style.pointerEvents = ''; });
+                a.onfinish = fin; a.oncancel = fin; setTimeout(fin, 500);
+            } catch (e) { fin(); }
+        });
+    };
+    window.mlyArmUndo = function (fn) { window.__mlyUndoNext = (typeof fn === 'function') ? fn : null; };
+
+    var TRASH_VIEWS = {
+        inventory: ['inventory-table-body', function () { renderPerpetualInventoryTable(); }],
+        sale: ['sales-log-table-body', function () { renderSalesLogTable(); }],
+        purchase: ['purchase-log-table-body', function () { renderPurchaseLogTable(); }],
+        expense: ['expense-log-table-body', function () { renderExpenseLogTable(); }]
+    };
+    // Undo for anything that went to Trash: puts it back exactly like "Restore" in Trash does, and shows it coming back.
+    window.mlyUndoTrash = function (tid, kind) {
+        return function () {
+            var i = state.trash.findIndex(function (x) { return String(x.id) === String(tid); });
+            if (i < 0) { try { mlyUI.toast('This item is not in Trash any more.', 'info'); } catch (e) { } return; }
+            var v = TRASH_VIEWS[kind], tb = v && document.getElementById(v[0]);
+            var snap = (tb && tb.offsetParent) ? mlyRowSnapshot(tb) : null;
+            restoreTrash(i);
+            try { if (v) v[1](); renderAnalyticalDashboards(); } catch (e) { console.warn(e); }
+            if (snap) mlyFlipRows(tb, snap);
+        };
+    };
+    // Undo for journal entries / money transfers, which are removed for good (not sent to Trash).
+    window.mlyUndoJournal = function (entry, idx, tbodyId, rerender) {
+        return function () {
+            var tb = tbodyId ? document.getElementById(tbodyId) : null;
+            var snap = (tb && tb.offsetParent) ? mlyRowSnapshot(tb) : null;
+            if (state.journal.some(function (j) { return j.id === entry.id; })) return;
+            state.journal.splice(Math.min(idx, state.journal.length), 0, entry);
+            queueWrite({ kind: 'insert', table: 'journal_entries', row: toDbJournal(entry) });
+            try { cacheStateLocally(); } catch (e) { }
+            try { rerender(); } catch (e) { console.warn(e); }
+            if (snap) mlyFlipRows(tb, snap);
+            addNotification('Restored', 'Entry ' + entry.id + ' recovered.');
+        };
+    };
+
+    /* ============ Notification card grows out of the bell ============ */
+    var origToggle = window.toggleNotifications;
+    if (typeof origToggle === 'function') {
+        window.toggleNotifications = function (e) {
+            try {
+                var panel = document.getElementById('notif-dropdown'), bell = document.getElementById('bell-btn');
+                if (panel && bell && !panel.classList.contains('active')) {
+                    var op = panel.offsetParent || document.body, o = op.getBoundingClientRect(), b = bell.getBoundingClientRect();
+                    panel.style.setProperty('--nx', Math.round(b.left + b.width / 2 - (o.left + panel.offsetLeft)) + 'px');
+                    panel.style.setProperty('--ny', Math.round(b.top + b.height / 2 - (o.top + panel.offsetTop)) + 'px');
+                }
+            } catch (x) { }
+            return origToggle.apply(this, arguments);
+        };
+    }
+
+    /* ============ Side-bar tabs: the highlight slides to the new tab ============ */
+    function initNav() {
+        var nav = document.querySelector('#sidebar nav'); if (!nav || document.getElementById('nav-indicator')) return;
+        var ind = document.createElement('div'); ind.id = 'nav-indicator'; ind.setAttribute('aria-hidden', 'true');
+        nav.insertBefore(ind, nav.firstChild);
+        document.documentElement.classList.add('mly-nav-slide');
+        var last = null;
+        function place() {
+            var b = nav.querySelector('button.active:not(.nav-group-toggle)');
+            if (!b || b.offsetParent === null) { ind.style.opacity = '0'; last = null; return; }
+            var g = b.closest('.nav-group');
+            if (g && g.offsetHeight < b.offsetHeight - 2) { ind.style.opacity = '0'; last = null; return; }   // its section is folded shut
+            var animate = !!last && last !== b && !reduce();
+            ind.style.transition = animate ? 'transform .34s cubic-bezier(.3,.9,.3,1), height .34s cubic-bezier(.3,.9,.3,1), opacity .2s' : 'opacity .2s';
+            ind.style.height = b.offsetHeight + 'px';
+            ind.style.transform = 'translateY(' + b.offsetTop + 'px)';
+            ind.style.opacity = '1'; last = b;
+        }
+        new MutationObserver(place).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        if (window.ResizeObserver) new ResizeObserver(place).observe(nav);
+        place();
+    }
+
+    /* ============ Menu button turns into an X while the side bar is open ============ */
+    function initBurger() {
+        var burger = document.querySelector('header .header-left button[onclick="toggleSidebar()"]'), sb = document.getElementById('sidebar');
+        if (!burger || !sb) return;
+        burger.classList.add('mly-burger');
+        var sync = function () { burger.classList.toggle('is-x', !sb.classList.contains('collapsed')); };
+        new MutationObserver(sync).observe(sb, { attributes: true, attributeFilter: ['class'] });
+        sync();
+    }
+
+    function init() { try { initNav(); } catch (e) { console.warn(e); } try { initBurger(); } catch (e) { console.warn(e); } }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
 </body>
