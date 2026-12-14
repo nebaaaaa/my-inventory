@@ -16013,7 +16013,7 @@ a.sg-link{text-decoration:none}
         if ('serviceWorker' in navigator) {
             const hadController = !!navigator.serviceWorker.controller; // false on a very first visit: nothing to "update"
             let updatePending = false, lastTouch = Date.now();
-            ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+            ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'click', 'input', 'scroll'].forEach(ev => window.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
 
             const updAm = () => { try { return (typeof currentLang !== 'undefined' ? currentLang : localStorage.getItem('appLang')) === 'am'; } catch (e) { return false; } };
             // Safe = nobody is in the middle of something. Reloading then loses nothing.
@@ -16023,11 +16023,12 @@ a.sg-link{text-decoration:none}
                     const modal = document.querySelector('.mly-overlay, .mly-ann-ov, .modal-overlay.active, [id$="-modal"].active, #neba-tour-tip');
                     const info = document.getElementById('app-info-modal');
                     const infoOpen = info && info.style.display && info.style.display !== 'none';
-                    const work = (typeof saleCart !== 'undefined' && saleCart.length) || (typeof purchaseCart !== 'undefined' && purchaseCart.length)
+                    const work = (typeof activeWriteCount !== 'undefined' && activeWriteCount > 0)   // a save is still on its way
+                        || (typeof saleCart !== 'undefined' && saleCart.length) || (typeof purchaseCart !== 'undefined' && purchaseCart.length)
                         || (typeof initialInventoryCart !== 'undefined' && initialInventoryCart.length)
                         || (typeof offlineOpQueue !== 'undefined' && offlineOpQueue.length);
                     if (typing || modal || infoOpen || work) return false;
-                    return document.hidden || (Date.now() - lastTouch > 120000); // app in the background, or untouched for 2 minutes
+                    return document.hidden || (Date.now() - lastTouch > 3000); // app in the background, or nothing touched for 3 seconds
                 } catch (e) { return false; }
             }
             function checkUpdateApply() {
@@ -16041,7 +16042,7 @@ a.sg-link{text-decoration:none}
                 updatePending = true;
                 setTimeout(checkUpdateApply, 800);
             });
-            setInterval(checkUpdateApply, 10000);
+            setInterval(checkUpdateApply, 1000);   // updates the moment the person has been idle for a few seconds
             document.addEventListener('visibilitychange', () => { if (document.hidden) checkUpdateApply(); });
 
             window.addEventListener('load', () => {
@@ -16049,9 +16050,10 @@ a.sg-link{text-decoration:none}
                     // Ask the server "is there a newer version?" when the app comes back to the screen, when the
                     // internet returns, and every 15 minutes while it stays open.
                     const ask = () => { if (navigator.onLine) reg.update().catch(() => { }); };
+                    ask();   // look for a new version right as the app opens
                     document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
                     window.addEventListener('online', ask);
-                    setInterval(ask, 15 * 60 * 1000);
+                    setInterval(ask, 2 * 60 * 1000);
                 }).catch((err) => console.warn('Service worker registration failed:', err));
             });
         }

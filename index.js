@@ -4,11 +4,11 @@
 // very weak one. Supabase data is never cached (always straight to network).
 //
 // Whenever you replace index.html (or any file listed below), bump
-// CACHE_NAME ('v32' -> 'v33'). That is what tells every installed copy
-// "a new version is readyy".
+// CACHE_NAME ('v64' -> 'v65'). That is what tells every installed copy
+// "a new version is ready".
 // =====================================================================
 
-const CACHE_NAME = 'meleya-shell-v64';
+const CACHE_NAME = 'meleya-shell-v65';
 
 // MUST all download successfully, or this version does NOT install and the
 // phone keeps running the previous working version (retrying later).
