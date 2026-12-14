@@ -8093,9 +8093,9 @@ a.sg-link{text-decoration:none}
                 document.getElementById('dash-start-date').value = ''; document.getElementById('dash-end-date').value = '';
                 state.customStart = ''; state.customEnd = '';
             }
-            // Let the highlight start sliding on screen first, then do the heavy redraw (otherwise the tap feels laggy).
+            // Only the five boxes depend on the tapped period here, so only they are recalculated (no charts, tables or other cards).
             try { const bar = document.querySelector('.dashboard-filter-bar'); if (bar && bar.__mlyPlace) bar.__mlyPlace(); } catch (e) { }
-            requestAnimationFrame(() => requestAnimationFrame(() => renderAnalyticalDashboards()));
+            renderDashboardBoxes();
         }
 
         function triggerCustomDateFilter() {
@@ -8104,7 +8104,7 @@ a.sg-link{text-decoration:none}
             document.getElementById('f-custom').classList.add('active');
             state.customStart = document.getElementById('dash-start-date').value;
             state.customEnd = document.getElementById('dash-end-date').value;
-            renderAnalyticalDashboards();
+            renderDashboardBoxes();
         }
 
         function verifyChronologicalOverlap(txDateStr, rangeMode) {
@@ -8531,7 +8531,8 @@ a.sg-link{text-decoration:none}
             return sums;
         }
 
-        function renderAnalyticalDashboards() {
+        // The five period boxes on their own (Revenue, COGS, Gross Profit, Expenses, Net Profit). Switching the period tab only needs this.
+        function renderDashboardBoxes() {
             let p = state.currentFilter, r = 0, c = 0, e = 0;
             state.journal.forEach(j => {
                 if (verifyChronologicalOverlap(j.date, p) && shouldCountInCurrentTotals(j.branchId)) {
@@ -8543,6 +8544,10 @@ a.sg-link{text-decoration:none}
             document.getElementById('m-gross').innerText = `ETB ${(r-c).toLocaleString(undefined,{minimumFractionDigits:2})}`;
             document.getElementById('m-expenses').innerText = `ETB ${e.toLocaleString(undefined,{minimumFractionDigits:2})}`;
             document.getElementById('m-net').innerText = `ETB ${(r-c-e).toLocaleString(undefined,{minimumFractionDigits:2})}`;
+        }
+
+        function renderAnalyticalDashboards() {
+            renderDashboardBoxes();
 
             // Estimated VAT is a standalone estimate, not pulled from the
             // journal. sale.total is VAT-inclusive, so the VAT portion is
