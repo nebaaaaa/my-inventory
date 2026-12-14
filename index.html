@@ -5559,7 +5559,7 @@ a.sg-link{text-decoration:none}
         function startProfileSetup() {
             signupProfileMode = true;
             document.documentElement.classList.remove('mly-resume'); // never hide these pages behind the loading screen
-            document.documentElement.classList.remove('mly-data-loading'); { const sh = document.getElementById('app-shell'); if (sh) sh.style.display = 'none'; }
+            window.__mlyLoginSkeleton = false; document.documentElement.classList.remove('mly-data-loading'); { const sh = document.getElementById('app-shell'); if (sh) sh.style.display = 'none'; }
             document.getElementById('auth-overlay').style.display = 'flex';
             showAuthView('signup'); applySignupProfileMode();
         }
@@ -5825,7 +5825,7 @@ a.sg-link{text-decoration:none}
             document.getElementById('auth-overlay').style.display = 'none';
             // Go straight to the skeleton loader: show the app frame with shimmer blocks while the shop's details are fetched,
             // instead of an empty page until bootApp() runs.
-            try { if (!mlyEarlyBooted && document.getElementById('app-shell').style.display !== 'flex') { document.getElementById('app-shell').style.display = 'flex'; document.documentElement.classList.add('mly-data-loading'); } } catch (e) { }
+            try { if (!mlyEarlyBooted && document.getElementById('app-shell').style.display !== 'flex') { document.getElementById('app-shell').style.display = 'flex'; document.documentElement.classList.add('mly-data-loading'); window.__mlyLoginSkeleton = true; } } catch (e) { }
             setLanguage(currentLang);
             setCalendarPref(currentCalendarPref);
 
@@ -5918,7 +5918,7 @@ a.sg-link{text-decoration:none}
             }
             if (['inactive', 'suspended', 'cancelled'].includes(biz.subscription_status)) {
                 document.getElementById('inactive-overlay').style.display = 'flex';
-                document.documentElement.classList.remove('mly-data-loading');
+                window.__mlyLoginSkeleton = false; document.documentElement.classList.remove('mly-data-loading');
                 return;
             }
 
@@ -6480,6 +6480,7 @@ a.sg-link{text-decoration:none}
             document.getElementById('app-shell').style.display = 'flex';
             { const ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'none'; }
             document.documentElement.classList.remove('mly-resume'); // loading screen off as soon as the app is on screen
+            window.__mlyLoginSkeleton = false;
             if (loadedFromCache) document.documentElement.classList.remove('mly-data-loading');
             updateOfflineBanner();
             checkImpersonationBanner();
@@ -15945,7 +15946,8 @@ a.sg-link{text-decoration:none}
         // ---------------------------------------------------------------
         (async function initAuthGate() {
             const root = document.documentElement;
-            const shellOpen = () => { const a = document.getElementById('app-shell'); return !!a && a.style.display !== 'none'; };
+            // The login skeleton is only a placeholder: it must not count as "the app is open", or the slow-connection fallback below would never run.
+            const shellOpen = () => { const a = document.getElementById('app-shell'); return !!a && a.style.display !== 'none' && !window.__mlyLoginSkeleton; };
             const stopResume = () => root.classList.remove('mly-resume');
             // The login saved in this browser (supabase-js keeps it here). Reading it directly needs no internet.
             const storedUser = () => {
@@ -15967,6 +15969,7 @@ a.sg-link{text-decoration:none}
             setTimeout(() => {
                 if (shellOpen()) return;
                 stopResume();
+                if (window.__mlyLoginSkeleton) { window.__mlyLoginSkeleton = false; root.classList.remove('mly-data-loading'); const sh = document.getElementById('app-shell'); if (sh) sh.style.display = 'none'; }
                 // Nothing opened at all (no saved copy on this device): never leave a blank page, show the login.
                 const ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex';
             }, 20000);
