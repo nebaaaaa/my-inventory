@@ -229,8 +229,8 @@ window.MLY_PH_CONFIG = {
         .mly-busy, .mly-busy * { color:transparent !important; }
         .mly-busy::after { content:attr(data-mly-working); position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--mly-busy-color, #fff) !important; font-size:inherit; font-weight:inherit; }
         @keyframes mlyBtnShimmer { 0% { background-position:100% 0; } 100% { background-position:-100% 0; } }
-        @media (prefers-reduced-motion: reduce) { html.mly-data-loading #view-dashboard .metric-box, html.mly-data-loading #view-dashboard .card, .mly-busy { animation:none; } }
-        @media (prefers-reduced-motion: reduce) { .skel, .shimmer-text { animation:none; } .skel-hint { animation:none; opacity:1; } }
+        @media not all { html.mly-data-loading #view-dashboard .metric-box, html.mly-data-loading #view-dashboard .card, .mly-busy { animation:none; } }
+        @media not all { .skel, .shimmer-text { animation:none; } .skel-hint { animation:none; opacity:1; } }
     </style>
     <script>
     // ---------- Refresh: pull down to refresh (touch screens) + Refresh button (installed app only) ----------
@@ -630,7 +630,7 @@ window.MLY_PH_CONFIG = {
         .sb-upgrade { display: none; margin: 4px 14px 12px; padding: 14px; border-radius: 12px; background: linear-gradient(135deg,#1c1c1c,#3b3b3b); color: #fff; cursor: pointer; border: 1px solid rgba(255,255,255,.16); }
         .sb-upgrade.show { display: block; animation: sbUpGlow 2.6s ease-in-out infinite; }
         @keyframes sbUpGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(111,141,255,0); } 50% { box-shadow: 0 0 0 4px rgba(111,141,255,.28); } }
-        @media (prefers-reduced-motion: reduce) { .sb-upgrade.show { animation: none; } }
+        @media not all { .sb-upgrade.show { animation: none; } }
         .sb-upgrade .sb-up-row { display: flex; align-items: center; gap: 10px; }
         .sb-upgrade .sb-up-row > svg { flex-shrink: 0; color: #6f8dff; }
         .sb-upgrade b { display: block; font-size: 14px; }
@@ -748,7 +748,7 @@ window.MLY_PH_CONFIG = {
         @keyframes mlySpin { to { transform: rotate(360deg); } }
         @keyframes mlyIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
         @keyframes mlyFade { from { opacity: 0; } to { opacity: 1; } }
-        @media (prefers-reduced-motion: reduce) { .mly-toast, .mly-overlay, .mly-spin { animation: none; } }
+        @media not all { .mly-toast, .mly-overlay, .mly-spin { animation: none; } }
     
         #inventory-table-body tr { -webkit-touch-callout: none; }
         #inventory-table-body td { -webkit-user-select: none; user-select: none; }
@@ -2019,7 +2019,7 @@ a.sg-link{text-decoration:none}
 
     <div id="fund-transfer-modal" class="modal-overlay" style="z-index:3001;" onclick="closeFundTransferModal()">
         <div class="modal-box" onclick="event.stopPropagation()" style="max-width:460px;">
-            <h3 style="color:var(--primary); margin-bottom:12px;" data-i18n="ft.title">Transfer Between Channels</h3>
+            <h3 style="color:var(--primary); margin-bottom:12px;" data-i18n="ft.title">Transfer</h3>
             <div id="fund-transfer-error" style="display:none; background:#F1DCD8; color:var(--danger); font-size:13px; padding:10px; border-radius:4px; margin-bottom:14px;"></div>
             <div class="form-group" style="display:block; width:100%; margin-bottom:14px;">
                 <label data-i18n="sale.date">Date</label>
@@ -4378,7 +4378,7 @@ a.sg-link{text-decoration:none}
                 'misc.save_permissions': 'Save Permissions', 'misc.return_to_owner': 'Return to my account',
                 'misc.total_shown': 'Total shown',
 
-                'ft.title': 'Transfer Between Channels', 'ft.vault_title': 'Liquid Vault Balance — By Channel',
+                'ft.title': 'Transfer', 'ft.vault_title': 'Liquid Vault Balance — By Channel',
                 'ft.from_channel': 'From Channel', 'ft.to_channel': 'To Channel', 'ft.amount': 'Amount (ETB)',
                 'ft.submit': 'Transfer Funds', 'ft.channel': 'Channel', 'ft.balance': 'Balance',
                 'ft.recent': 'All Fund Transfers', 'ft.movement': 'Movement', 'ft.note': 'Note',
@@ -5581,7 +5581,7 @@ a.sg-link{text-decoration:none}
             // Next page slides in from the right; going back slides in from the left.
             try {
                 const sv = document.getElementById('auth-signup-view');
-                if (_prev !== n && sv && sv.style.display === 'block' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                if (_prev !== n && sv && sv.style.display === 'block' ) {
                     const inc = n === 1 ? _p1 : _p2, dir = n > _prev ? 1 : -1, prevOv = sv.style.overflow;
                     sv.style.overflow = 'hidden';
                     const a = inc.animate([{ transform: 'translateX(' + (dir * 100) + '%)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -6177,9 +6177,15 @@ a.sg-link{text-decoration:none}
             document.getElementById('init-inv-category').focus();
         }
 
-        function removeFromInitialInventoryCart(index) {
-            initialInventoryCart.splice(index, 1); initCartSave();
+        async function removeFromInitialInventoryCart(index) {
+            const tb = await mlyRowLeave('removeFromInitialInventoryCart(' + index + ')');
+            const gone = initialInventoryCart.splice(index, 1)[0]; initCartSave();
             renderInitialInventoryCartTable();
+            if (gone) mlyUndoToast('Item removed from the list.', () => {
+                const snap = tb && tb.offsetParent ? mlyRowSnapshot(tb) : null;
+                initialInventoryCart.splice(Math.min(index, initialInventoryCart.length), 0, gone); initCartSave(); renderInitialInventoryCartTable();
+                if (snap) mlyFlipRows(tb, snap);
+            });
         }
 
         function renderInitialInventoryCartTable() {
@@ -9074,7 +9080,7 @@ a.sg-link{text-decoration:none}
                 });
                 // Animated sorting: each row slides from its old position to its new one.
                 try {
-                    if (_ipFirst.size && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    if (_ipFirst.size) {
                         tbody.querySelectorAll('tr[data-k]').forEach(r => {
                             const was = _ipFirst.get(r.getAttribute('data-k')); if (was == null) return;
                             const dy = was - r.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
@@ -10170,12 +10176,18 @@ a.sg-link{text-decoration:none}
             // it, Supabase reports success with zero rows affected as if
             // nothing were wrong, which is exactly what a missing/misscoped
             // DELETE policy in row-level security looks like from here.
-            const { data, error } = await supabaseClient.from('cash_handovers').delete().eq('id', id).select();
-            if (error) return alert('Could not delete this record: ' + error.message);
-            if (!data || data.length === 0) {
-                return alert("Nothing was deleted. This usually means your database's row-level security policy doesn't allow DELETE on cash_handovers -- check that in the Supabase SQL editor.");
-            }
-            renderCashHandoverView();
+            mlyDeferDelete({
+                find: () => mlyFindRow("deleteCashHandover('" + id + "')"),
+                text: 'Handover deleted.',
+                commit: async () => {
+                    const { data, error } = await supabaseClient.from('cash_handovers').delete().eq('id', id).select();
+                    if (error) { alert('Could not delete this record: ' + error.message); renderCashHandoverView(); return; }
+                    if (!data || data.length === 0) {
+                        alert("Nothing was deleted. This usually means your database's row-level security policy doesn't allow DELETE on cash_handovers -- check that in the Supabase SQL editor.");
+                    }
+                    renderCashHandoverView();
+                }
+            });
         }
 
         async function submitCashHandover(e) {
@@ -11736,9 +11748,15 @@ a.sg-link{text-decoration:none}
             renderSaleCartTable();
         }
 
-        function removeFromSaleCart(index) {
-            saleCart.splice(index, 1);
+        async function removeFromSaleCart(index) {
+            const tb = await mlyRowLeave('event.stopPropagation(); removeFromSaleCart(' + index + ')');
+            const gone = saleCart.splice(index, 1)[0];
             renderSaleCartTable();
+            if (gone) mlyUndoToast('Item removed from the basket.', () => {
+                const snap = tb && tb.offsetParent ? mlyRowSnapshot(tb) : null;
+                saleCart.splice(Math.min(index, saleCart.length), 0, gone); renderSaleCartTable();
+                if (snap) mlyFlipRows(tb, snap);
+            });
         }
 
         // Tap a basket row -> ask Edit / Cancel. Edit takes the item out of the
@@ -13940,9 +13958,15 @@ a.sg-link{text-decoration:none}
             renderPurchaseCartTable();
         }
 
-        function removeFromPurchaseCart(index) {
-            purchaseCart.splice(index, 1);
+        async function removeFromPurchaseCart(index) {
+            const tb = await mlyRowLeave('event.stopPropagation(); removeFromPurchaseCart(' + index + ')');
+            const gone = purchaseCart.splice(index, 1)[0];
             renderPurchaseCartTable();
+            if (gone) mlyUndoToast('Item removed from the basket.', () => {
+                const snap = tb && tb.offsetParent ? mlyRowSnapshot(tb) : null;
+                purchaseCart.splice(Math.min(index, purchaseCart.length), 0, gone); renderPurchaseCartTable();
+                if (snap) mlyFlipRows(tb, snap);
+            });
         }
 
         // Same as the sale basket: tap a row -> Edit / Cancel; Edit moves the item
@@ -15114,6 +15138,7 @@ a.sg-link{text-decoration:none}
             if (!(await uiConfirm(`Close the branch "${name}"?\n\nYou will not be able to make new sales, purchases or transfers there. Its old records stay safe, and you can open it again any time.`, { danger: true, yes: 'Yes, close it', no: 'No' }))) return;
             const { error } = await supabaseClient.from('branches').update({ closed: true }).eq('id', branchId);
             if (error) return alert(`Could not close "${name}": ${error.message}`);
+            mlyArmUndo(() => reopenBranch(branchId, name));
             addNotification('Branch Closed', `"${name}" is closed and hidden from active use. Its history is unaffected.`);
             await loadTeamView();
             await refreshAccessibleBranches();
@@ -15458,14 +15483,22 @@ a.sg-link{text-decoration:none}
 
         async function promptRemoveMember(memberId, name) {
             if (!(await uiConfirm(`Remove ${name} from your team? They will not be able to sign in anymore.`, { danger: true, yes: 'Yes, remove', no: 'No' }))) return;
-            try {
-                await callEdgeFunction('remove-employee', { memberId });
-                addNotification('Team Member Removed', `${name} no longer has access.`);
-                loadTeamView();
-                refreshHasEmployeesFlag();
-            } catch (e) {
-                alert('Could not remove team member: ' + e.message);
-            }
+            // The row leaves the list now; the real removal runs after the 8-second Undo window.
+            mlyDeferDelete({
+                find: () => mlyFindRow("openMemberActionsModal('" + memberId + "')"),
+                text: `${name} removed from your team.`,
+                commit: async () => {
+                    try {
+                        await callEdgeFunction('remove-employee', { memberId });
+                        addNotification('Team Member Removed', `${name} no longer has access.`);
+                        loadTeamView();
+                        refreshHasEmployeesFlag();
+                    } catch (e) {
+                        alert('Could not remove team member: ' + e.message);
+                        loadTeamView();
+                    }
+                }
+            });
         }
 
         // --- LOGIN AS EMPLOYEE ---
@@ -15871,11 +15904,17 @@ a.sg-link{text-decoration:none}
             if (count && count > 0) {
                 return alert(`"${label}" can't be deleted because ${count} team member${count === 1 ? ' is' : 's are'} still assigned to it. Move them to a different role first, from the Team Members list above.`);
             }
-            if (!(await uiConfirm(`Delete the role "${label}"? This cannot be undone.`, { danger: true, yes: 'Yes, delete', no: 'No, keep it' }))) return;
-            const { error } = await supabaseClient.from('roles').delete().eq('id', roleId);
-            if (error) return alert('Could not delete role: ' + error.message);
-            addNotification('Role Deleted', `"${label}" has been removed.`);
-            loadTeamView();
+            if (!(await uiConfirm(`Delete the role "${label}"?`, { danger: true, yes: 'Yes, delete', no: 'No, keep it' }))) return;
+            mlyDeferDelete({
+                find: () => { const b = document.getElementById('role-body-' + roleId); return b && b.parentElement && b.offsetParent !== null ? b.parentElement : null; },
+                text: `Role "${label}" deleted.`,
+                commit: async () => {
+                    const { error } = await supabaseClient.from('roles').delete().eq('id', roleId);
+                    if (error) { alert('Could not delete role: ' + error.message); loadTeamView(); return; }
+                    addNotification('Role Deleted', `"${label}" has been removed.`);
+                    loadTeamView();
+                }
+            });
         }
 
         function openAddRoleModal() {
@@ -16458,7 +16497,7 @@ a.sg-link{text-decoration:none}
         // ---- engine state -------------------------------------------------
         const LS_DONE = 'neba_tour_done_v1';
         const LS_LANG_DONE = 'neba_tour_lang_done_v1';
-        let tourActive = !localStorage.getItem(LS_DONE);
+        let tourActive = false;   // the guide only opens when someone taps the "?" button, never by itself for new visitors
         let curPhase = null, curIndex = 0, curEl = null, curStep = null, curCleanup = null, tickTimer = null;
 
         function isVisible(el) {
@@ -20385,11 +20424,10 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
 })();
 </script>
 <style id="mly-ux-css">
-/* ---- Sliding highlight for the side-bar tabs ---- */
-nav { position: relative; }
-nav button { position: relative; z-index: 1; }
-#nav-indicator { position: absolute; left: 0; right: 0; top: 0; height: 0; background: var(--secondary); border-left: 3px solid var(--accent); z-index: 0; pointer-events: none; opacity: 0; will-change: transform, height; }
-html.mly-nav-slide nav button.active { background: transparent; border-left-color: transparent; }
+/* ---- Sliding highlight for the period tabs and the rental Availability / Assets tabs ---- */
+.mly-tab-ind { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-sm); pointer-events: none; z-index: 0; opacity: 0; will-change: transform, width, height; }
+[data-mly-tabs] > *:not(.mly-tab-ind) { position: relative; z-index: 1; }
+[data-mly-tabs] > .mly-tab-on { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
 
 /* ---- Notification card grows out of the bell ---- */
 .notif-panel { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; transform: scale(.5); transform-origin: var(--nx, 92%) var(--ny, -24px); transition: transform .26s cubic-bezier(.2, .9, .25, 1), opacity .18s ease, visibility 0s linear .26s; }
@@ -20408,14 +20446,11 @@ html.mly-nav-slide nav button.active { background: transparent; border-left-colo
 .mly-toast-act:hover { background: var(--accent, #A9752F); color: #fff; }
 .mly-toast-act:disabled { opacity: .5; cursor: default; }
 
-@media (prefers-reduced-motion: reduce) {
-  .notif-panel, .mly-burger line { transition: none; }
-}
 </style>
 <script id="mly-ux-js">
 (function () {
     'use strict';
-    var reduce = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+    var reduce = function () { return false; };   // animations always play (Windows "show animations" being off must not disable them)
 
     /* ============ Delete: row leaves, Undo brings it back ============ */
     // Every row gets a key from its text (plus a counter for identical rows) so it can be recognised after the table is redrawn.
@@ -20454,12 +20489,12 @@ html.mly-nav-slide nav button.active { background: transparent; border-left-colo
     // Slides the row of the delete button away, then lets the caller carry on (and redraw the table).
     window.mlyRowLeave = function (onclickStr) {
         return new Promise(function (resolve) {
-            var done = false, fin = function () { if (done) return; done = true; resolve(); };
+            var done = false, tbRef = null, fin = function () { if (done) return; done = true; resolve(tbRef); };
             try {
                 if (reduce()) return fin();
                 var btn = Array.prototype.find.call(document.querySelectorAll('button[onclick]'), function (b) { return b.getAttribute('onclick') === onclickStr; });
                 var tr = btn && btn.closest('tr'), tb = tr && tr.parentElement;
-                if (!tr || !tb || tb.tagName !== 'TBODY' || !tr.offsetParent) return fin();
+                if (!tr || !tb || tb.tagName !== 'TBODY' || !tr.offsetParent) return fin(); tbRef = tb;
                 tr.style.pointerEvents = 'none';
                 var a = tr.animate([
                     { opacity: 1, transform: 'translateX(0)', backgroundColor: 'rgba(178,58,46,0)' },
@@ -20472,6 +20507,53 @@ html.mly-nav-slide nav button.active { background: transparent; border-left-colo
         });
     };
     window.mlyArmUndo = function (fn) { window.__mlyUndoNext = (typeof fn === 'function') ? fn : null; };
+    function undoLabel() { return (typeof currentLang !== 'undefined' && currentLang === 'am') ? '\u1240\u1209\u1260\u1235' : 'Undo'; }
+    // A notice with an Undo button.
+    window.mlyUndoToast = function (text, run) { try { mlyUI.toast(text, 'info', 8000, { label: undoLabel(), run: run }); } catch (e) { } };
+
+    // For deletes that happen on the server and cannot be re-created afterwards (team members, roles, handovers):
+    // the row leaves the list right away, an Undo notice stays for 8 seconds, and the real delete only runs when that time is up.
+    function collapseOut(el, then) {
+        var h = el.offsetHeight, isTr = el.tagName === 'TR', prevOv = el.style.overflow;
+        if (!isTr) el.style.overflow = 'hidden';
+        var frames = isTr
+            ? [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-56px)' }]
+            : [{ opacity: 1, transform: 'translateX(0)', height: h + 'px' }, { opacity: 0, transform: 'translateX(-56px)', height: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }];
+        var a = el.animate(frames, { duration: 320, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
+        var fin = function () { el.style.display = 'none'; try { a.cancel(); } catch (e) { } el.style.overflow = prevOv; if (then) then(); };
+        a.onfinish = fin; a.oncancel = function () { };
+    }
+    function expandIn(el) {
+        var isTr = el.tagName === 'TR';
+        el.style.display = '';
+        var h = el.offsetHeight, prevOv = el.style.overflow; if (!isTr) el.style.overflow = 'hidden';
+        var frames = isTr
+            ? [{ opacity: 0, transform: 'translateX(-56px)', backgroundColor: 'rgba(31,122,84,.18)' }, { opacity: 1, transform: 'translateX(0)', backgroundColor: 'rgba(31,122,84,0)' }]
+            : [{ opacity: 0, transform: 'translateX(-56px)', height: '0px' }, { opacity: 1, transform: 'translateX(0)', height: h + 'px' }];
+        var a = el.animate(frames, { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        a.onfinish = function () { el.style.overflow = prevOv; };
+    }
+    window.mlyFindRow = function (onclickStr) {
+        var els = Array.prototype.filter.call(document.querySelectorAll('[onclick]'), function (b) { return b.getAttribute('onclick') === onclickStr && b.offsetParent !== null; });
+        return els.length ? (els[0].closest('tr') || els[0]) : null;
+    };
+    window.mlyDeferDelete = function (o) {
+        var el = o.find && o.find();
+        if (!el) return Promise.resolve(o.commit());
+        var tb = el.closest('tbody'), snap = tb ? mlyRowSnapshot(tb) : null, settled = false, timer;
+        el.style.pointerEvents = 'none';
+        collapseOut(el, function () { if (tb && snap) mlyFlipRows(tb, snap); });
+        var commit = function () { if (settled) return; settled = true; clearTimeout(timer); window.removeEventListener('pagehide', commit); Promise.resolve().then(o.commit); };
+        timer = setTimeout(commit, 8000);
+        window.addEventListener('pagehide', commit);
+        mlyUndoToast(o.text, function () {
+            if (settled) return; settled = true; clearTimeout(timer); window.removeEventListener('pagehide', commit);
+            var snap2 = tb ? mlyRowSnapshot(tb) : null;
+            el.style.pointerEvents = '';
+            if (el.tagName === 'TR') { el.style.display = ''; if (tb && snap2) mlyFlipRows(tb, snap2); } else expandIn(el);
+        });
+        return Promise.resolve();
+    };
 
     var TRASH_VIEWS = {
         inventory: ['inventory-table-body', function () { renderPerpetualInventoryTable(); }],
@@ -20522,27 +20604,57 @@ html.mly-nav-slide nav button.active { background: transparent; border-left-colo
         };
     }
 
-    /* ============ Side-bar tabs: the highlight slides to the new tab ============ */
-    function initNav() {
-        var nav = document.querySelector('#sidebar nav'); if (!nav || document.getElementById('nav-indicator')) return;
-        var ind = document.createElement('div'); ind.id = 'nav-indicator'; ind.setAttribute('aria-hidden', 'true');
-        nav.insertBefore(ind, nav.firstChild);
-        document.documentElement.classList.add('mly-nav-slide');
-        var last = null;
+    /* ============ Tabs: the highlight slides to the newly chosen tab ============ */
+    var lastGeo = {};
+    function isOn(b) { return b.classList.contains('active') || b.classList.contains('on') || b.classList.contains('selected') || b.classList.contains('current') || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true'; }
+    function setupSlider(bar, key, btnsFn, copyLook) {
+        if (!bar || bar.__mlyTabs) return; bar.__mlyTabs = true;
+        bar.setAttribute('data-mly-tabs', '');
+        if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative';
+        var ind = document.createElement('span'); ind.className = 'mly-tab-ind'; ind.setAttribute('aria-hidden', 'true');
+        bar.insertBefore(ind, bar.firstChild);
+        var looked = false, lastBtn = null, fresh = true;
+        function geo(b) { return { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; }
+        function put(g) { ind.style.transform = 'translate(' + g.x + 'px,' + g.y + 'px)'; ind.style.width = g.w + 'px'; ind.style.height = g.h + 'px'; }
         function place() {
-            var b = nav.querySelector('button.active:not(.nav-group-toggle)');
-            if (!b || b.offsetParent === null) { ind.style.opacity = '0'; last = null; return; }
-            var g = b.closest('.nav-group');
-            if (g && g.offsetHeight < b.offsetHeight - 2) { ind.style.opacity = '0'; last = null; return; }   // its section is folded shut
-            var animate = !!last && last !== b && !reduce();
-            ind.style.transition = animate ? 'transform .34s cubic-bezier(.3,.9,.3,1), height .34s cubic-bezier(.3,.9,.3,1), opacity .2s' : 'opacity .2s';
-            ind.style.height = b.offsetHeight + 'px';
-            ind.style.transform = 'translateY(' + b.offsetTop + 'px)';
-            ind.style.opacity = '1'; last = b;
+            var btns = btnsFn(), a = btns.filter(isOn)[0];
+            if (!a || a.offsetParent === null) { ind.style.opacity = '0'; return; }
+            if (copyLook && !looked) {      // unknown markup: borrow the look of the active tab before it is made see-through
+                var cs = getComputedStyle(a);
+                ['backgroundColor', 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderRightWidth', 'borderRightStyle', 'borderRightColor', 'borderBottomWidth', 'borderBottomStyle', 'borderBottomColor', 'borderLeftWidth', 'borderLeftStyle', 'borderLeftColor', 'borderRadius', 'boxShadow'].forEach(function (k) { ind.style[k] = cs[k]; });
+                looked = true;
+            }
+            var g = geo(a), animate = !fresh && lastBtn && lastBtn !== a;
+            if (fresh && lastGeo[key]) { ind.style.transition = 'none'; put(lastGeo[key]); void ind.offsetWidth; animate = true; }
+            ind.style.transition = animate ? 'transform .34s cubic-bezier(.3,.9,.3,1), width .34s cubic-bezier(.3,.9,.3,1), height .34s cubic-bezier(.3,.9,.3,1), opacity .2s' : 'opacity .2s';
+            put(g); ind.style.opacity = '1';
+            btns.forEach(function (b) { b.classList.toggle('mly-tab-on', b === a); });
+            lastBtn = a; lastGeo[key] = g; fresh = false;
         }
-        new MutationObserver(place).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-        if (window.ResizeObserver) new ResizeObserver(place).observe(nav);
+        new MutationObserver(place).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed'] });
+        if (window.ResizeObserver) new ResizeObserver(function () { place(); }).observe(bar);
         place();
+    }
+    function initTabs() {
+        document.querySelectorAll('.dashboard-filter-bar').forEach(function (bar, i) {
+            setupSlider(bar, 'filter' + i, function () { return Array.prototype.slice.call(bar.querySelectorAll('.filter-btn')); }, false);
+        });
+        var mount = document.getElementById('inventory-rental-mount');
+        if (mount) {
+            var scan = function () {
+                try {
+                    var names = [];
+                    ['rental.availability', 'rental.assets'].forEach(function (k) { try { names.push(String(t(k)).toLowerCase()); } catch (e) { } });
+                    names.push('availability', 'assets');
+                    var match = function (b) { var x = (b.textContent || '').trim().toLowerCase(); return x && names.some(function (n) { return x === n || x.indexOf(n + ' ') === 0 || x.indexOf(n + '(') === 0; }); };
+                    var groups = new Map();
+                    Array.prototype.forEach.call(mount.querySelectorAll('button, [role="tab"]'), function (b) { if (match(b) && b.parentElement) { var g = groups.get(b.parentElement) || []; g.push(b); groups.set(b.parentElement, g); } });
+                    groups.forEach(function (arr, par) { if (arr.length >= 2 && !par.__mlyTabs) setupSlider(par, 'rental', function () { return Array.prototype.filter.call(par.children, match); }, true); });
+                } catch (e) { }
+            };
+            var q = 0; new MutationObserver(function () { cancelAnimationFrame(q); q = requestAnimationFrame(scan); }).observe(mount, { childList: true, subtree: true });
+            scan();
+        }
     }
 
     /* ============ Menu button turns into an X while the side bar is open ============ */
@@ -20555,7 +20667,17 @@ html.mly-nav-slide nav button.active { background: transparent; border-left-colo
         sync();
     }
 
-    function init() { try { initNav(); } catch (e) { console.warn(e); } try { initBurger(); } catch (e) { console.warn(e); } }
+    // Safety net: the skeleton loader can never stay on screen for more than 30 seconds.
+    (function () {
+        var wd = null;
+        new MutationObserver(function () {
+            var on = document.documentElement.classList.contains('mly-data-loading');
+            if (on && !wd) wd = setTimeout(function () { document.documentElement.classList.remove('mly-data-loading'); wd = null; }, 30000);
+            if (!on && wd) { clearTimeout(wd); wd = null; }
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    })();
+
+    function init() { try { initTabs(); } catch (e) { console.warn(e); } try { initBurger(); } catch (e) { console.warn(e); } }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
