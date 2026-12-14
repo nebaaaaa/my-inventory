@@ -20483,6 +20483,7 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
             }
         });
     }
+    window.mlyRowSnapshot = mlyRowSnapshot; window.mlyFlipRows = mlyFlipRows;   // the cart Undo code lives in the main script and needs these
     function armFlip(tb, snap, undo) {
         var timer, mo = new MutationObserver(function () { mo.disconnect(); clearTimeout(timer); mlyFlipRows(tb, snap); });
         mo.observe(tb, { childList: true });
