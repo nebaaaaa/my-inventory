@@ -8121,8 +8121,19 @@ a.sg-link{text-decoration:none}
                 case 'week':
                     const weekTrack = new Date(baselineMidnight); weekTrack.setDate(baselineMidnight.getDate() - baselineMidnight.getDay());
                     return txDate.getTime() >= weekTrack.getTime();
-                case 'month': return txDate.getFullYear() === baselineMidnight.getFullYear() && txDate.getMonth() === baselineMidnight.getMonth();
-                case 'year': return txDate.getFullYear() === baselineMidnight.getFullYear();
+                // With the Ethiopian calendar on, "This Month" / "This Year" mean the current Ethiopian month / year (e.g. Tahsas 2019), so the dashboard boxes follow the calendar.
+                case 'month':
+                case 'year': {
+                    if (currentCalendarPref === 'ethiopian') {
+                        const iso = /^\d{4}-\d{2}-\d{2}/.test(String(txDateStr)) ? String(txDateStr).slice(0, 10).split('-').map(Number) : [txDate.getFullYear(), txDate.getMonth() + 1, txDate.getDate()];
+                        const te = gregorianToEthiopian({ y: iso[0], m: iso[1], d: iso[2] });
+                        const ne = gregorianToEthiopian({ y: baselineMidnight.getFullYear(), m: baselineMidnight.getMonth() + 1, d: baselineMidnight.getDate() });
+                        return rangeMode === 'year' ? te.y === ne.y : (te.y === ne.y && te.m === ne.m);
+                    }
+                    return rangeMode === 'year'
+                        ? txDate.getFullYear() === baselineMidnight.getFullYear()
+                        : (txDate.getFullYear() === baselineMidnight.getFullYear() && txDate.getMonth() === baselineMidnight.getMonth());
+                }
                 default: return true;
             }
         }
