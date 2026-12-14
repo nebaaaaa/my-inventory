@@ -8093,7 +8093,9 @@ a.sg-link{text-decoration:none}
                 document.getElementById('dash-start-date').value = ''; document.getElementById('dash-end-date').value = '';
                 state.customStart = ''; state.customEnd = '';
             }
-            renderAnalyticalDashboards();
+            // Let the highlight start sliding on screen first, then do the heavy redraw (otherwise the tap feels laggy).
+            try { const bar = document.querySelector('.dashboard-filter-bar'); if (bar && bar.__mlyPlace) bar.__mlyPlace(); } catch (e) { }
+            requestAnimationFrame(() => requestAnimationFrame(() => renderAnalyticalDashboards()));
         }
 
         function triggerCustomDateFilter() {
@@ -9068,8 +9070,8 @@ a.sg-link{text-decoration:none}
 
             let tbody = document.getElementById('item-performance-tbody');
             // Remember where every row is now, so the rows can be seen gliding to their new places after the sort.
-            const _ipFirst = new Map();
-            if (tbody) tbody.querySelectorAll('tr[data-k]').forEach(r => _ipFirst.set(r.getAttribute('data-k'), r.getBoundingClientRect().top));
+            const _ipFirst = new Map(); const _ipAnimate = !overrideToggle;   // only a tap on a column header animates, not a normal redraw
+            if (tbody && _ipAnimate) tbody.querySelectorAll('tr[data-k]').forEach(r => _ipFirst.set(r.getAttribute('data-k'), r.getBoundingClientRect().top));
             if(tbody) {
                 tbody.innerHTML = '';
                 if(analysisItemArr.length === 0) {
@@ -9093,9 +9095,10 @@ a.sg-link{text-decoration:none}
                 // Animated sorting: each row slides from its old position to its new one.
                 try {
                     if (_ipFirst.size) {
-                        tbody.querySelectorAll('tr[data-k]').forEach(r => {
-                            const was = _ipFirst.get(r.getAttribute('data-k')); if (was == null) return;
-                            const dy = was - r.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
+                        const rows = Array.from(tbody.querySelectorAll('tr[data-k]')).slice(0, 80);
+                        const moves = rows.map(r => { const was = _ipFirst.get(r.getAttribute('data-k')); return was == null ? 0 : was - r.getBoundingClientRect().top; });   // all reads first
+                        rows.forEach((r, ix) => {
+                            const dy = moves[ix]; if (Math.abs(dy) < 1) return;
                             const ms = Math.round(520 + Math.min(Math.abs(dy) / 3, 520));
                             r.style.position = 'relative'; r.style.zIndex = '1';
                             const a = r.animate([
@@ -20441,8 +20444,9 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
 </script>
 <style id="mly-ux-css">
 /* ---- Sliding highlight for the period tabs and the rental Availability / Assets tabs ---- */
-.mly-tab-ind { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-sm); pointer-events: none; z-index: 0; opacity: 0; will-change: transform, width, height; }
+.mly-tab-ind { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-sm); pointer-events: none; z-index: 0; opacity: 0; will-change: transform; }
 [data-mly-tabs] > *:not(.mly-tab-ind) { position: relative; z-index: 1; }
+[data-mly-tabs] > .mly-tab-flat { background: transparent !important; box-shadow: none !important; }
 [data-mly-tabs] > .mly-tab-on { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
 
 /* ---- Notification card grows out of the bell ---- */
@@ -20624,32 +20628,44 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
     /* ============ Tabs: the highlight slides to the newly chosen tab ============ */
     var lastGeo = {};
     function isOn(b) { return b.classList.contains('active') || b.classList.contains('on') || b.classList.contains('selected') || b.classList.contains('current') || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true'; }
-    function setupSlider(bar, key, btnsFn, copyLook) {
+    function setupSlider(bar, key, btnsFn, copyLook, activeFn, flat) {
         if (!bar || bar.__mlyTabs) return; bar.__mlyTabs = true;
         bar.setAttribute('data-mly-tabs', '');
         if (getComputedStyle(bar).position === 'static') bar.style.position = 'relative';
         var ind = document.createElement('span'); ind.className = 'mly-tab-ind'; ind.setAttribute('aria-hidden', 'true');
         bar.insertBefore(ind, bar.firstChild);
-        var looked = false, lastBtn = null, fresh = true;
+        var looked = false, lastBtn = null, lastG = null, anim = null;
         function geo(b) { return { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; }
-        function put(g) { ind.style.transform = 'translate(' + g.x + 'px,' + g.y + 'px)'; ind.style.width = g.w + 'px'; ind.style.height = g.h + 'px'; }
+        function same(p, q) { return p && q && p.x === q.x && p.y === q.y && p.w === q.w && p.h === q.h; }
         function place() {
-            var btns = btnsFn(), a = btns.filter(isOn)[0];
+            var btns = btnsFn(), a = btns.filter(activeFn || isOn)[0];
             if (!a || a.offsetParent === null) { ind.style.opacity = '0'; return; }
             if (copyLook && !looked) {      // unknown markup: borrow the look of the active tab before it is made see-through
                 var cs = getComputedStyle(a);
                 ['backgroundColor', 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderRightWidth', 'borderRightStyle', 'borderRightColor', 'borderBottomWidth', 'borderBottomStyle', 'borderBottomColor', 'borderLeftWidth', 'borderLeftStyle', 'borderLeftColor', 'borderRadius', 'boxShadow'].forEach(function (k) { ind.style[k] = cs[k]; });
                 looked = true;
             }
-            var g = geo(a), animate = !fresh && lastBtn && lastBtn !== a;
-            if (fresh && lastGeo[key]) { ind.style.transition = 'none'; put(lastGeo[key]); void ind.offsetWidth; animate = true; }
-            ind.style.transition = animate ? 'transform .34s cubic-bezier(.3,.9,.3,1), width .34s cubic-bezier(.3,.9,.3,1), height .34s cubic-bezier(.3,.9,.3,1), opacity .2s' : 'opacity .2s';
-            put(g); ind.style.opacity = '1';
-            btns.forEach(function (b) { b.classList.toggle('mly-tab-on', b === a); });
-            lastBtn = a; lastGeo[key] = g; fresh = false;
+            var g = geo(a);
+            if (lastBtn === a && same(lastG, g)) return;                      // nothing moved: leave everything alone
+            var from = (lastBtn && lastBtn !== a) ? lastG : (!lastBtn && lastGeo[key] && !same(lastGeo[key], g) ? lastGeo[key] : null);
+            // The box takes its final size and place at once; the slide is a transform animation (smooth even while the page is busy).
+            ind.style.width = g.w + 'px'; ind.style.height = g.h + 'px';
+            ind.style.transform = 'translate(' + g.x + 'px,' + g.y + 'px)'; ind.style.opacity = '1';
+            if (from) {
+                try { if (anim) anim.cancel(); } catch (e) { }
+                try {
+                    anim = ind.animate([
+                        { transform: 'translate(' + from.x + 'px,' + from.y + 'px) scale(' + (from.w / g.w) + ',' + (from.h / g.h) + ')' },
+                        { transform: 'translate(' + g.x + 'px,' + g.y + 'px) scale(1,1)' }
+                    ], { duration: 320, easing: 'cubic-bezier(.3,.9,.3,1)' });
+                } catch (e) { }
+            }
+            btns.forEach(function (b) { b.classList.toggle('mly-tab-on', b === a); if (flat) b.classList.add('mly-tab-flat'); });
+            lastBtn = a; lastG = g; lastGeo[key] = g;
         }
         new MutationObserver(place).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed'] });
-        if (window.ResizeObserver) new ResizeObserver(function () { place(); }).observe(bar);
+        if (window.ResizeObserver) new ResizeObserver(place).observe(bar);
+        bar.__mlyPlace = place;
         place();
     }
     function initTabs() {
@@ -20663,13 +20679,15 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
                     var names = [];
                     ['rental.availability', 'rental.assets'].forEach(function (k) { try { names.push(String(t(k)).toLowerCase()); } catch (e) { } });
                     names.push('availability', 'assets');
-                    var match = function (b) { var x = (b.textContent || '').trim().toLowerCase(); return x && names.some(function (n) { return x === n || x.indexOf(n + ' ') === 0 || x.indexOf(n + '(') === 0; }); };
+                    var match = function (b) { if (b.tagName !== 'BUTTON' || !/rentalUI\.switchInventoryTab/.test(b.getAttribute('onclick') || '')) return false; var x = (b.textContent || '').trim().toLowerCase(); return !!x && names.some(function (n) { return x === n; }); };
+                    // rental.js marks the chosen tab by NOT giving it the grey inline background the other tabs get
+                    var rentalOn = function (b) { return !/background:\s*var\(--bg\)/.test(b.getAttribute('style') || ''); };
                     var groups = new Map();
                     Array.prototype.forEach.call(mount.querySelectorAll('button, [role="tab"]'), function (b) { if (match(b) && b.parentElement) { var g = groups.get(b.parentElement) || []; g.push(b); groups.set(b.parentElement, g); } });
-                    groups.forEach(function (arr, par) { if (arr.length >= 2 && !par.__mlyTabs) setupSlider(par, 'rental', function () { return Array.prototype.filter.call(par.children, match); }, true); });
+                    groups.forEach(function (arr, par) { if (arr.length >= 2 && !par.__mlyTabs) setupSlider(par, 'rental', function () { return Array.prototype.filter.call(par.children, match); }, true, rentalOn, true); });
                 } catch (e) { }
             };
-            var q = 0; new MutationObserver(function () { cancelAnimationFrame(q); q = requestAnimationFrame(scan); }).observe(mount, { childList: true, subtree: true });
+            new MutationObserver(scan).observe(mount, { childList: true, subtree: true });   // runs before the next paint, so the new bar never flashes
             scan();
         }
     }
