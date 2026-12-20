@@ -6455,7 +6455,8 @@ a.sg-link{text-decoration:none}
                 id: e.id, date: e.date, target: e.target, amount: parseFloat(e.amount), source: e.source, memo: e.memo, branchId: e.branch_id
             }));
 
-            state.journal = (journal.data || []).map(j => ({ id: j.id, date: j.date, desc: j.desc, lines: j.lines || [], branchId: j.branch_id, createdAt: j.created_at || null, createdBy: j.created_by || null }));
+            const jStamps = jStampLoad();
+            state.journal = (journal.data || []).map(j => ({ id: j.id, date: j.date, desc: j.desc, lines: j.lines || [], branchId: j.branch_id, createdAt: j.created_at || (jStamps[j.id] && jStamps[j.id][0]) || null, createdBy: j.created_by || (jStamps[j.id] && jStamps[j.id][1]) || null }));
 
             state.trash = (trash.data || []).map(t => ({ id: t.id, type: t.type, data: t.data, deletedAt: t.deleted_at }));
 
@@ -6983,6 +6984,19 @@ a.sg-link{text-decoration:none}
             const by = op.row.created_by || (jr && jr.createdBy) || currentUsername || null;
             if (jr) { if (!jr.createdAt) jr.createdAt = at; if (!jr.createdBy) jr.createdBy = by; }
             if (journalStampOn) { op.row.created_at = at; op.row.created_by = by; }
+            else jStampSave(op.row.id, at, by);
+        }
+        // Safety net: until journal-recorded-time.sql has been run, the database cannot keep the recorded time, so every re-read
+        // from the cloud would wipe it from the screen. This keeps a copy on THIS device (per business) and puts it back after a re-read.
+        // Once the database stores it, the database value is used instead. Only entries made on this device are covered.
+        const JSTAMP_KEY = () => 'meleya_journal_stamps_' + currentTenantId;
+        function jStampLoad() { try { return JSON.parse(localStorage.getItem(JSTAMP_KEY()) || '{}'); } catch (e) { return {}; } }
+        function jStampSave(id, at, by) {
+            try {
+                const m = jStampLoad(); m[id] = [at, by];
+                const ks = Object.keys(m); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete m[k]);
+                localStorage.setItem(JSTAMP_KEY(), JSON.stringify(m));
+            } catch (e) { }
         }
         function fmtRecordedAt(iso) {
             if (!iso) return '';
@@ -7542,6 +7556,9 @@ a.sg-link{text-decoration:none}
             panel.classList.toggle('active');
             if(panel.classList.contains('active')) {
                 const hadUnread = state.notifications.some(n => !n.read);
+                // Tell the live-sync that the cloud echoes of these "mark as read" updates are our own, so opening the bell
+                // does not make the app re-read all its data a second later.
+                try { state.notifications.filter(n => !n.read).forEach(n => liveNoteOwn({ table: 'notifications', id: n.id })); } catch (e) { }
                 state.notifications.forEach(n => n.read = true);
                 if (hadUnread) queueWrite({ kind: 'mark_all_notifications_read' });
                 updateNotifBadge(); renderNotifications();
