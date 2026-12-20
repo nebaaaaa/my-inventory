@@ -6413,6 +6413,11 @@ a.sg-link{text-decoration:none}
                 else { const pr = await supabaseClient.from('inventory_lots').select('acquired_on').limit(1); lotDatesOn = !pr.error; }
                 localStorage.setItem('meleya_lot_dates', lotDatesOn ? '1' : '0');
             } catch (e) { }
+            try { // does the database already keep the recorded time on journal entries? (journal-recorded-time.sql)
+                if ((journal.data || []).length) journalStampOn = ('created_by' in journal.data[0]);
+                else { const jp = await supabaseClient.from('journal_entries').select('created_by').limit(1); journalStampOn = !jp.error; }
+                localStorage.setItem('meleya_journal_stamp', journalStampOn ? '1' : '0');
+            } catch (e) { }
             if (liveStrictLoad) { const bad = [items, lots, sales, purchases, expenses, journal, trash, notifs].find(r => r && r.error && looksLikeNetworkError(r.error)); if (bad) throw bad.error; }
 
             state.inventory = (items.data || []).map(i => ({
@@ -6450,7 +6455,7 @@ a.sg-link{text-decoration:none}
                 id: e.id, date: e.date, target: e.target, amount: parseFloat(e.amount), source: e.source, memo: e.memo, branchId: e.branch_id
             }));
 
-            state.journal = (journal.data || []).map(j => ({ id: j.id, date: j.date, desc: j.desc, lines: j.lines || [], branchId: j.branch_id }));
+            state.journal = (journal.data || []).map(j => ({ id: j.id, date: j.date, desc: j.desc, lines: j.lines || [], branchId: j.branch_id, createdAt: j.created_at || null, createdBy: j.created_by || null }));
 
             state.trash = (trash.data || []).map(t => ({ id: t.id, type: t.type, data: t.data, deletedAt: t.deleted_at }));
 
@@ -6903,6 +6908,10 @@ a.sg-link{text-decoration:none}
         // lotDatesOn = the database already has the two columns (see fifo-fix.sql); until then nothing new is sent.
         let lotDatesOn = false;
         try { lotDatesOn = localStorage.getItem('meleya_lot_dates') === '1'; } catch (e) { }
+        // journalStampOn = the database already has journal_entries.created_at / created_by (journal-recorded-time.sql).
+        // Until it does, the recorded time is only kept in memory and nothing new is sent to the database.
+        let journalStampOn = false;
+        try { journalStampOn = localStorage.getItem('meleya_journal_stamp') === '1'; } catch (e) { }
         const lotRank = l => (l.acquiredOn || '') + '|' + (l.createdAt || '');
         function sortLotsFifo(lots) {
             return lots.map((l, i) => ({ l, i })).sort((a, b) => { const x = lotRank(a.l), y = lotRank(b.l); return x < y ? -1 : x > y ? 1 : a.i - b.i; }).map(o => o.l);
@@ -6959,7 +6968,95 @@ a.sg-link{text-decoration:none}
             return { id: ex.id, tenant_id: currentTenantId, branch_id: ('branchId' in ex) ? ex.branchId : writeBranchId, date: ex.date, target: ex.target, amount: ex.amount, source: ex.source, memo: ex.memo };
         }
         function toDbJournal(j) {
-            return { id: j.id, tenant_id: currentTenantId, branch_id: ('branchId' in j) ? j.branchId : writeBranchId, date: j.date, desc: j.desc, lines: j.lines };
+            const row = { id: j.id, tenant_id: currentTenantId, branch_id: ('branchId' in j) ? j.branchId : writeBranchId, date: j.date, desc: j.desc, lines: j.lines };
+            // Old entries have no recorded time (null stays null - it is never invented); entries made from now on carry theirs.
+            if (journalStampOn) { if (j.createdAt) row.created_at = j.createdAt; if (j.createdBy) row.created_by = j.createdBy; }
+            return row;
+        }
+        // Called from queueWrite() the moment a NEW journal entry is saved - so an entry made offline keeps the time it was
+        // really made, not the time it later reaches the cloud. Also stamps the in-memory copy so the screen can show it at once.
+        function stampNewJournalInsert(op) {
+            if (!op || op.kind !== 'insert' || op.table !== 'journal_entries' || !op.row) return;
+            let jr = null;
+            for (let k = state.journal.length - 1; k >= 0; k--) { if (state.journal[k].id === op.row.id) { jr = state.journal[k]; break; } }
+            const at = op.row.created_at || (jr && jr.createdAt) || new Date().toISOString();
+            const by = op.row.created_by || (jr && jr.createdBy) || currentUsername || null;
+            if (jr) { if (!jr.createdAt) jr.createdAt = at; if (!jr.createdBy) jr.createdBy = by; }
+            if (journalStampOn) { op.row.created_at = at; op.row.created_by = by; }
+        }
+        function fmtRecordedAt(iso) {
+            if (!iso) return '';
+            const d = new Date(iso); if (isNaN(d)) return '';
+            return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        }
+
+        // ---------------------------------------------------------------
+        // REPEAT-ENTRY WARNING. Asks "save anyway?" before a sale or expense
+        // that looks like a copy of one already saved:
+        //   1) the identical entry was saved on this device in the last few minutes (double tap / batch typed twice), or
+        //   2) the entry is dated in the past and an identical one already exists for that day (old batch typed again).
+        // It only ever WARNS - one tap on OK still saves it. Change the number below to widen or narrow rule 1.
+        // ---------------------------------------------------------------
+        const DUP_WINDOW_MINUTES = 10;
+        const DUP_STORE_KEY = 'meleya_recent_saves';
+        function dupRecent() {
+            try {
+                const cut = Date.now() - 60 * 60 * 1000;
+                return JSON.parse(localStorage.getItem(DUP_STORE_KEY) || '[]').filter(x => x && x.t > cut);
+            } catch (e) { return []; }
+        }
+        function dupRemember(sig) {
+            try { const a = dupRecent(); a.push({ sig, t: Date.now() }); localStorage.setItem(DUP_STORE_KEY, JSON.stringify(a.slice(-300))); } catch (e) { }
+        }
+        function confirmRepeatEntry(kind, o) {
+            try {
+                const low = v => String(v == null ? '' : v).trim().toLowerCase();
+                let sig, what, existsOnDay = false;
+                const isPast = o.date && o.date < todayISO();
+                if (kind === 'sale') {
+                    const lines = o.lines.map(l => ({ d: String(l.desc), q: Number(l.qty), t: Number(l.total) }));
+                    sig = ['sale', o.date, o.branchId || '', low(o.customer), o.channel, Number(o.paid) || 0].concat(lines.map(l => `${l.d}x${l.q}=${l.t}`).sort()).join('|');
+                    what = 'sale';
+                    if (isPast) {
+                        const pool = state.salesLog.filter(s => s.date === o.date && (s.branchId || null) === (o.branchId || null) && low(s.customer) === low(o.customer) && s.channel === o.channel);
+                        const used = new Set(); let all = lines.length > 0;
+                        lines.forEach(l => {
+                            const m = pool.find(s => !used.has(s.id) && s.desc === l.d && Number(s.qty) === l.q && Math.abs(Number(s.total) - l.t) < 0.005);
+                            if (m) used.add(m.id); else all = false;
+                        });
+                        existsOnDay = all;
+                    }
+                } else if (kind === 'purchase') {
+                    const lines = o.lines.map(l => ({ d: String(l.desc), q: Number(l.qty), t: Number(l.total) }));
+                    sig = ['pur', o.date, o.branchId || '', low(o.supplier), o.channel, Number(o.paid) || 0].concat(lines.map(l => `${l.d}x${l.q}=${l.t}`).sort()).join('|');
+                    what = 'purchase';
+                    if (isPast) {
+                        const pool = state.purchaseLog.filter(p => p.date === o.date && (p.branchId || null) === (o.branchId || null) && low(p.supplier) === low(o.supplier) && p.channel === o.channel);
+                        const used = new Set(); let all = lines.length > 0;
+                        lines.forEach(l => {
+                            const m = pool.find(p => !used.has(p.id) && p.desc === l.d && Number(p.qty) === l.q && Math.abs(Number(p.total) - l.t) < 0.005);
+                            if (m) used.add(m.id); else all = false;
+                        });
+                        existsOnDay = all;
+                    }
+                } else {
+                    sig = ['exp', o.date, o.branchId || '', o.target, Number(o.amount), o.source, low(o.memo)].join('|');
+                    what = 'expense';
+                    if (isPast) existsOnDay = state.expenseLog.some(x => x.date === o.date && (x.branchId || null) === (o.branchId || null) && x.target === o.target && Math.abs(Number(x.amount) - Number(o.amount)) < 0.005 && x.source === o.source && low(x.memo) === low(o.memo));
+                }
+                const msgs = [];
+                const hit = dupRecent().find(x => x.sig === sig && (Date.now() - x.t) <= DUP_WINDOW_MINUTES * 60000);
+                if (hit) {
+                    const mins = Math.max(1, Math.round((Date.now() - hit.t) / 60000));
+                    msgs.push(`An identical ${what} was already saved on this device at ${new Date(hit.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} (${mins} min ago).`);
+                }
+                if (existsOnDay) msgs.push(`This ${what} is dated ${o.date}, and an identical one is already recorded for that day.`);
+                if (msgs.length) {
+                    if (!confirm(`Possible repeat\n\n${msgs.join('\n')}\n\n${kind === 'purchase' ? 'Saving it again will add the stock and the payment twice.' : 'Saving it again will count the money twice.'} Save it anyway?`)) return false;
+                }
+                dupRemember(sig);
+            } catch (e) { console.error('Repeat check skipped:', e); }
+            return true;
         }
         function toDbTrash(t) {
             return { id: t.id, tenant_id: currentTenantId, type: t.type, data: t.data, deleted_at: t.deletedAt };
@@ -7144,6 +7241,7 @@ a.sg-link{text-decoration:none}
         }
 
         function queueWrite(op) {
+            try { stampNewJournalInsert(op); } catch (e) { }
             try { mlyTrackWrite(op); } catch (e) { }
             if (op && !op._seq) op._seq = ++opSeq;
             liveWriteSeq++;
@@ -11855,6 +11953,7 @@ a.sg-link{text-decoration:none}
                 const stock = item.lots.filter(l => l.branchId === targetBranchId).reduce((a, l) => a + l.qty, 0);
                 if (c.qty > stock) return alert(`Insufficient stock for "${c.desc}" at this branch. Only ${stock} left.`);
             }
+            if (!confirmRepeatEntry('sale', { date, branchId: targetBranchId, customer: cName, channel: chan, paid: amountPaidNow, lines: saleCart.map(c => ({ desc: c.comp, qty: c.qty, total: c.qty * c.price })) })) return;
 
             const groupId = `GRP-${Date.now().toString().slice(-6)}`;
             let combinedCogs = 0;
@@ -11961,6 +12060,7 @@ a.sg-link{text-decoration:none}
             const branchLots = orderLotsForSale(item.lots.filter(l => l.branchId === targetBranchId));
             let stock = branchLots.reduce((acc, l) => acc + l.qty, 0);
             if (qty > stock) return alert(`Insufficient stock at this branch. Only ${stock} left.`);
+            if (!confirmRepeatEntry('sale', { date, branchId: targetBranchId, customer: cName, channel: chan, paid: amountPaidNow, lines: [{ desc: comp, qty, total: rev }] })) return;
 
             let cogs = 0, q = qty;
             let restorationLayers = [];
@@ -14070,6 +14170,7 @@ a.sg-link{text-decoration:none}
             const targetBranchId = await resolveTransactionBranch();
             if (!targetBranchId) return;
             writeBranchId = targetBranchId;
+            if (!confirmRepeatEntry('purchase', { date, branchId: targetBranchId, supplier: sup, channel: chan, paid: amountPaidNow, lines: purchaseCart.map(c => ({ desc: c.comp, qty: c.qty, total: c.qty * c.cost })) })) return;
 
             const groupId = `GRP-${Date.now().toString().slice(-6)}`;
             const newRows = [];
@@ -14161,6 +14262,7 @@ a.sg-link{text-decoration:none}
             const targetBranchId = await resolveTransactionBranch();
             if (!targetBranchId) return;
             writeBranchId = targetBranchId;
+            if (!confirmRepeatEntry('purchase', { date, branchId: targetBranchId, supplier: sup, channel: chan, paid: amountPaidNow, lines: [{ desc: comp, qty, total: tot }] })) return;
 
             let id = `PR-${Date.now().toString().slice(-5)}`;
             const expiryInput = document.getElementById('pur-expiry');
@@ -14323,6 +14425,7 @@ a.sg-link{text-decoration:none}
             const isWholeBusiness = targetBranchId === 'all';
             const postedBranchId = isWholeBusiness ? null : targetBranchId;
             writeBranchId = isWholeBusiness ? null : targetBranchId;
+            if (!confirmRepeatEntry('expense', { date, branchId: postedBranchId, target: tgt, amount: amt, source: src, memo })) return;
 
             let id = `EX-${Date.now().toString().slice(-5)}`;
             const newExpense = { id, date, target: tgt, amount: amt, source: src, memo, branchId: postedBranchId };
@@ -14481,7 +14584,7 @@ a.sg-link{text-decoration:none}
                 const deleteBtn = canDelete ? `<button class="btn btn-danger btn-small" onclick="deleteJournalVoucher('${entry.id}')">Delete</button>` : '';
                 entry.lines.forEach((l, i) => {
                     let m = CHART_OF_ACCOUNTS_MAP.find(a => a.code === l.account);
-                    rows.push(`<tr><td>${i===0?fmtDate(entry.date):''}</td><td>${i===0?`<strong>${entry.id}</strong><br><small>${escHtml(stripAuthorStamp(entry.desc))}</small>`:''}</td><td style="padding-left:${l.cr>0?'40px':'16px'}"><strong>${escHtml(l.account)}</strong> - ${m?escHtml(m.name):''}</td><td class="num text-success">${l.dr>0?l.dr.money2():'-'}</td><td class="num text-danger">${l.cr>0?l.cr.money2():'-'}</td><td class="branch-col">${i===0?escHtml(branchNameById(entry.branchId)):''}</td><td>${i===0?`<small>${escHtml(extractAuthor(entry.desc))}</small>`:''}</td><td style="text-align:center;">${i===0?deleteBtn:''}</td></tr>`);
+                    rows.push(`<tr><td>${i===0?fmtDate(entry.date):''}</td><td>${i===0?`<strong>${entry.id}</strong><br><small>${escHtml(stripAuthorStamp(entry.desc))}</small>`:''}</td><td style="padding-left:${l.cr>0?'40px':'16px'}"><strong>${escHtml(l.account)}</strong> - ${m?escHtml(m.name):''}</td><td class="num text-success">${l.dr>0?l.dr.money2():'-'}</td><td class="num text-danger">${l.cr>0?l.cr.money2():'-'}</td><td class="branch-col">${i===0?escHtml(branchNameById(entry.branchId)):''}</td><td>${i===0?`<small>${escHtml(extractAuthor(entry.desc))}</small>${entry.createdAt ? `<br><small style="color:#888;" title="Time it was actually recorded in the app (the date column is the date typed on the entry)">${escHtml(fmtRecordedAt(entry.createdAt))}</small>` : ''}`:''}</td><td style="text-align:center;">${i===0?deleteBtn:''}</td></tr>`);
                 });
             });
             if (journalTruncated) rows.push(loadMoreRowHtml('journal', matchingEntries.length - journalShown, 8, 'renderHistoricalJournalsTable'));
@@ -14594,7 +14697,7 @@ a.sg-link{text-decoration:none}
                 expenseLog: (expenses.data || []).map(e => ({
                     id: e.id, date: e.date, target: e.target, amount: parseFloat(e.amount), source: e.source, memo: e.memo, branchId: e.branch_id
                 })),
-                journal: (journal.data || []).map(j => ({ id: j.id, date: j.date, desc: j.desc, lines: j.lines || [], branchId: j.branch_id })),
+                journal: (journal.data || []).map(j => ({ id: j.id, date: j.date, desc: j.desc, lines: j.lines || [], branchId: j.branch_id, createdAt: j.created_at || null, createdBy: j.created_by || null })),
                 trash: (trash.data || []).map(t => ({ id: t.id, type: t.type, data: t.data, deletedAt: t.deleted_at })),
                 notifications: (notifs.data || []).map(n => ({ id: n.id, title: n.title, msg: n.msg, details: n.details, date: n.date, read: n.read }))
             };
