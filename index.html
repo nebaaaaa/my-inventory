@@ -13531,8 +13531,12 @@ a.sg-link{text-decoration:none}
             const total = lines.reduce((s, l) => s + l.qty * l.amount, 0);
             const vatOn = withPrices && !!info.vat;
             const pre = v => vatOn ? v / 1.15 : v; // amounts already include VAT, same as the sales attachment
-            const o = info.phone ? 22 : 0; // room for the phone number under the shop name
-            const H = 150 + o + 38 + rows.reduce((s, r) => s + rowH(r), 0) + (withPrices ? (vatOn ? 126 : 70) : 24) + 66;
+            const o = (info.phone ? 22 : 0) + 12; // room for the centred title and the phone number
+            // Proforma footer: amount in words, signature, validity note
+            probe.font = 'italic 15px ' + FONT;
+            const words = info.proforma ? (withPrices ? draftWrap(probe, amountInWordsEN(total), W - 2 * P - 20) : [' ']) : [];
+            const footH = info.proforma ? 176 + words.length * 22 : 0;
+            const H = 150 + o + 38 + rows.reduce((s, r) => s + rowH(r), 0) + (withPrices ? (vatOn ? 126 : 70) : 24) + footH + 66;
             const cv = createCanvas(W * S, H * S), g = cv.getContext('2d');
             g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
             const okLogo = !!(logo && logo.complete !== false && (logo.naturalWidth || logo.width));
@@ -13541,9 +13545,9 @@ a.sg-link{text-decoration:none}
                 g.globalAlpha = 0.08; g.drawImage(logo, (W - lw) / 2, Math.max(150, (H - lh) / 2), lw, lh); g.globalAlpha = 1;
             }
             const txt = (s, x, y, font, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || 'left'; g.fillText(s, x, y); };
-            txt(currentTenantName || 'Your Shop', P, P + 24, 'bold 26px ' + FONT, '#171B34');
-            if (info.phone) txt('Tel: ' + info.phone, P, P + 48, '15px ' + FONT, '#333');
-            txt(info.title, P, P + 54 + o, 'bold 18px ' + FONT, '#555');
+            txt(info.title, W / 2, P + 26, 'bold 32px ' + FONT, '#171B34', 'center');
+            txt(currentTenantName || 'Your Shop', P, P + 64, 'bold 26px ' + FONT, '#171B34');
+            if (info.phone) txt('Tel: ' + info.phone, P, P + 88, '15px ' + FONT, '#333');
             txt(`${info.partyLabel}: ${info.party || '-'}`, P, P + 86 + o, '16px ' + FONT, '#222');
             txt(info.date, W - P, P + 86 + o, '16px ' + FONT, '#222', 'right');
             g.fillStyle = '#171B34'; g.fillRect(P, 138 + o, W - 2 * P, 2);
@@ -13575,6 +13579,27 @@ a.sg-link{text-decoration:none}
                 }
                 txt((vatOn ? 'Grand Total' : 'Total') + '  ETB ' + total.money2(), totR, y + 40, 'bold 20px ' + FONT, '#171B34', 'right');
             }
+            if (info.proforma) {
+                let fy = H - 66 - footH + 22;
+                txt('የገንዘቡ ልክ በፊደል / Amount in Words', P, fy, 'bold 14px ' + FONT, '#333');
+                g.fillStyle = '#eceef1'; g.fillRect(P, fy + 10, W - 2 * P, words.length * 22 + 12);
+                words.forEach((ln, k) => txt(ln, P + 10, fy + 32 + k * 22, 'italic 15px ' + FONT, '#111'));
+                fy += words.length * 22 + 58;
+                const rule = (x, y, w) => { g.fillStyle = '#555'; g.fillRect(x, y, w, 1); };
+                const sign = 'ያዘጋጀው ፊርማ / Prepared by (signature)';
+                txt(sign, P, fy, '15px ' + FONT, '#222');
+                rule(P + g.measureText(sign).width + 8, fy + 3, 220);
+                // one line of the note, with the number of days written on a blank
+                const note = (before, after, y) => {
+                    txt(before, P, y, '15px ' + FONT, '#222');
+                    const x = P + g.measureText(before).width + 6;
+                    txt(String(info.days || ''), x + 30, y - 1, 'bold 16px ' + FONT, '#111', 'center');
+                    rule(x, y + 3, 60);
+                    txt(after, x + 66, y, '15px ' + FONT, '#222');
+                };
+                note('ማሳሰቢያ፡- ይህ የዋጋ ማቅረቢያ የሚያገለግለው ለ', 'ቀናት ብቻ ነው።', fy + 40);
+                note('N.B:- The validity of this Proforma Invoice is for', 'days only.', fy + 66);
+            }
             txt('Printed ' + new Date().toLocaleString(), W / 2, H - 46, '11px ' + FONT, '#999', 'center');
             const credit = 'Made with Meleya Software Solutions'; g.font = 'bold 12px ' + FONT;
             const cH = 14, cW = cH * 63.48 / 55.16, tw = g.measureText(credit).width, x0 = (W - (okLogo ? cW + 6 : 0) - tw) / 2;
@@ -13584,7 +13609,7 @@ a.sg-link{text-decoration:none}
         }
         function draftPrintInfo() {
             const c = draftPrintCtx, w = draftWord(c.kind);
-            return { title: c.kind === 'purchase' ? 'Order List' : 'Proforma', phone: currentBizProfile.phone || state.vatTel || '', vat: c.vat, partyLabel: w.party, party: c.party, amtLabel: w.amt, date: new Date().toLocaleDateString([], { dateStyle: 'medium' }) };
+            return { title: c.kind === 'purchase' ? 'Order List' : 'Proforma Invoice', proforma: c.kind === 'sale', days: c.days, phone: currentBizProfile.phone || state.vatTel || '', vat: c.vat, partyLabel: w.party, party: c.party, amtLabel: w.amt, date: new Date().toLocaleDateString([], { dateStyle: 'medium' }) };
         }
         function draftPrintCanvas() {
             const c = draftPrintCtx, chosen = c.lines.filter((l, i) => !c.off.has(i));
@@ -13598,6 +13623,9 @@ a.sg-link{text-decoration:none}
         function openDraftPrint(ctx) {
             draftPrintCtx = { ...ctx, off: new Set(), canPrice: draftSeeAmounts(ctx.kind), withPrices: ctx.kind === 'sale' && draftSeeAmounts(ctx.kind) };
             const canVat = !!state.vatRegistered && draftPrintCtx.canPrice;
+            let days = '5';
+            try { days = localStorage.getItem('meleya_proforma_days') || days; } catch (e) { }
+            draftPrintCtx.days = days; // how long the proforma prices stay valid
             draftPrintCtx.vat = canVat && ctx.kind === 'sale' && !!(ctx.vat ?? currentBizProfile.defaultVat);
             let m = document.getElementById('draft-print-modal');
             if (!m) {
@@ -13614,6 +13642,7 @@ a.sg-link{text-decoration:none}
                 </div>
                 ${c.canPrice ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.withPrices ? 'checked' : ''} onchange="draftPrintPrices(this.checked)" id="draft-print-prices"> Include prices</label>` : ''}
                 ${canVat ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.vat ? 'checked' : ''} onchange="draftPrintVat(this.checked)"> Include VAT (15%)</label>` : ''}
+                ${c.kind === 'sale' ? `<label style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px; text-transform:none;">Prices valid for <input type="number" min="1" step="1" inputmode="numeric" value="${escHtml(c.days)}" oninput="draftPrintDays(this.value)" style="width:80px;"> days</label>` : ''}
                 <div id="draft-print-preview" style="border:1px solid var(--border); border-radius:8px; padding:6px; text-align:center; background:#fff; margin-bottom:12px;"></div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
                     <button type="button" class="btn btn-ghost" onclick="draftPrintClose()">Close</button>
@@ -13628,6 +13657,11 @@ a.sg-link{text-decoration:none}
         function draftPrintVat(on) {
             draftPrintCtx.vat = on;
             if (on) { draftPrintCtx.withPrices = true; const p = document.getElementById('draft-print-prices'); if (p) p.checked = true; }
+            draftPrintPreview();
+        }
+        function draftPrintDays(v) {
+            draftPrintCtx.days = String(v).replace(/\D/g, '').slice(0, 3);
+            try { if (draftPrintCtx.days) localStorage.setItem('meleya_proforma_days', draftPrintCtx.days); } catch (e) { }
             draftPrintPreview();
         }
         function draftPrintClose() { const m = document.getElementById('draft-print-modal'); if (m) m.style.display = 'none'; draftPrintCtx = null; }
