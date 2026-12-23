@@ -13503,7 +13503,8 @@ a.sg-link{text-decoration:none}
         function draftPrint(kind, enc) {
             const ls = draftTicked(kind, enc);
             if (!ls.length) return alert('Tick the draft items you want to print first.');
-            openDraftPrint({ kind, party: ls[0].party, lines: ls.map(d => ({ desc: d.desc, category: d.category, qty: d.qty, amount: d.amount })) });
+            const vat = kind === 'sale' && ['cart-sale-include-vat', 'sale-include-vat'].some(id => { const e = document.getElementById(id); return !!(e && e.checked); }); // follow the Sales page VAT tick
+            openDraftPrint({ kind, vat, party: ls[0].party, lines: ls.map(d => ({ desc: d.desc, category: d.category, qty: d.qty, amount: d.amount })) });
         }
 
         function draftWrap(g, text, maxW) {
