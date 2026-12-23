@@ -13497,7 +13497,8 @@ a.sg-link{text-decoration:none}
             if (single && !line) return;
             const cart = single ? [line] : draftCart(kind);
             if (!cart.length) return alert('Add at least one item to the basket first.');
-            openDraftPrint({ kind, party: single ? singlePartyOf(kind) : draftPartyOf(kind), lines: cart.map(c => ({ desc: c.desc, category: c.category, qty: c.qty, amount: kind === 'purchase' ? c.cost : c.price })) });
+            const vatTick = document.getElementById(single ? 'sale-include-vat' : 'cart-sale-include-vat');
+            openDraftPrint({ kind, vat: !!(vatTick && vatTick.checked), party: single ? singlePartyOf(kind) : draftPartyOf(kind), lines: cart.map(c => ({ desc: c.desc, category: c.category, qty: c.qty, amount: kind === 'purchase' ? c.cost : c.price })) });
         }
         function draftPrint(kind, enc) {
             const ls = draftTicked(kind, enc);
@@ -13527,7 +13528,10 @@ a.sg-link{text-decoration:none}
             const rows = lines.map(l => ({ l, wrapped: draftWrap(probe, l.desc, itemW) }));
             const rowH = r => 20 + r.wrapped.length * 22 + (r.l.category ? 16 : 0);
             const total = lines.reduce((s, l) => s + l.qty * l.amount, 0);
-            const H = 150 + 38 + rows.reduce((s, r) => s + rowH(r), 0) + (withPrices ? 70 : 24) + 66;
+            const vatOn = withPrices && !!info.vat;
+            const pre = v => vatOn ? v / 1.15 : v; // amounts already include VAT, same as the sales attachment
+            const o = info.phone ? 22 : 0; // room for the phone number under the shop name
+            const H = 150 + o + 38 + rows.reduce((s, r) => s + rowH(r), 0) + (withPrices ? (vatOn ? 126 : 70) : 24) + 66;
             const cv = createCanvas(W * S, H * S), g = cv.getContext('2d');
             g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
             const okLogo = !!(logo && logo.complete !== false && (logo.naturalWidth || logo.width));
@@ -13537,11 +13541,12 @@ a.sg-link{text-decoration:none}
             }
             const txt = (s, x, y, font, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || 'left'; g.fillText(s, x, y); };
             txt(currentTenantName || 'Your Shop', P, P + 24, 'bold 26px ' + FONT, '#171B34');
-            txt(info.title, P, P + 54, 'bold 18px ' + FONT, '#555');
-            txt(`${info.partyLabel}: ${info.party || '-'}`, P, P + 86, '16px ' + FONT, '#222');
-            txt(info.date, W - P, P + 86, '16px ' + FONT, '#222', 'right');
-            g.fillStyle = '#171B34'; g.fillRect(P, 138, W - 2 * P, 2);
-            let y = 150;
+            if (info.phone) txt('Tel: ' + info.phone, P, P + 48, '15px ' + FONT, '#333');
+            txt(info.title, P, P + 54 + o, 'bold 18px ' + FONT, '#555');
+            txt(`${info.partyLabel}: ${info.party || '-'}`, P, P + 86 + o, '16px ' + FONT, '#222');
+            txt(info.date, W - P, P + 86 + o, '16px ' + FONT, '#222', 'right');
+            g.fillStyle = '#171B34'; g.fillRect(P, 138 + o, W - 2 * P, 2);
+            let y = 150 + o;
             g.fillStyle = '#f3f4f6'; g.fillRect(P, y, W - 2 * P, 32);
             txt('#', P + 10, y + 21, 'bold 13px ' + FONT, '#444');
             txt('Item', itemX, y + 21, 'bold 13px ' + FONT, '#444');
@@ -13554,11 +13559,21 @@ a.sg-link{text-decoration:none}
                 r.wrapped.forEach((ln, k) => txt(ln, itemX, ty + k * 22, '16px ' + FONT, '#111'));
                 if (r.l.category) txt(r.l.category, itemX, ty + (r.wrapped.length - 1) * 22 + 16, '12px ' + FONT, '#888');
                 txt(String(r.l.qty), qtyR, ty, 'bold 16px ' + FONT, '#111', 'right');
-                if (withPrices) { txt(r.l.amount.money2(), priceR, ty, '16px ' + FONT, '#111', 'right'); txt((r.l.qty * r.l.amount).money2(), totR, ty, '16px ' + FONT, '#111', 'right'); }
+                if (withPrices) { txt(pre(r.l.amount).money2(), priceR, ty, '16px ' + FONT, '#111', 'right'); txt(pre(r.l.qty * r.l.amount).money2(), totR, ty, '16px ' + FONT, '#111', 'right'); }
                 g.fillStyle = '#e5e7eb'; g.fillRect(P, y + h - 1, W - 2 * P, 1);
                 y += h;
             });
-            if (withPrices) { g.fillStyle = '#171B34'; g.fillRect(P, y + 6, W - 2 * P, 2); txt('Total  ETB ' + total.money2(), totR, y + 40, 'bold 20px ' + FONT, '#171B34', 'right'); }
+            if (withPrices) {
+                g.fillStyle = '#171B34'; g.fillRect(P, y + 6, W - 2 * P, 2);
+                if (vatOn) {
+                    [['Sub Total (before VAT)', pre(total)], ['VAT (15%)', total - pre(total)]].forEach(([k, v], j) => {
+                        txt(k, priceR, y + 34 + j * 26, '16px ' + FONT, '#333', 'right');
+                        txt(v.money2(), totR, y + 34 + j * 26, '16px ' + FONT, '#111', 'right');
+                    });
+                    y += 56;
+                }
+                txt((vatOn ? 'Grand Total' : 'Total') + '  ETB ' + total.money2(), totR, y + 40, 'bold 20px ' + FONT, '#171B34', 'right');
+            }
             txt('Printed ' + new Date().toLocaleString(), W / 2, H - 46, '11px ' + FONT, '#999', 'center');
             const credit = 'Made with Meleya Software Solutions'; g.font = 'bold 12px ' + FONT;
             const cH = 14, cW = cH * 63.48 / 55.16, tw = g.measureText(credit).width, x0 = (W - (okLogo ? cW + 6 : 0) - tw) / 2;
@@ -13568,7 +13583,7 @@ a.sg-link{text-decoration:none}
         }
         function draftPrintInfo() {
             const c = draftPrintCtx, w = draftWord(c.kind);
-            return { title: c.kind === 'purchase' ? 'Order List' : 'Sale Items List', partyLabel: w.party, party: c.party, amtLabel: w.amt, date: new Date().toLocaleDateString([], { dateStyle: 'medium' }) };
+            return { title: c.kind === 'purchase' ? 'Order List' : 'Proforma', phone: currentBizProfile.phone || state.vatTel || '', vat: c.vat, partyLabel: w.party, party: c.party, amtLabel: w.amt, date: new Date().toLocaleDateString([], { dateStyle: 'medium' }) };
         }
         function draftPrintCanvas() {
             const c = draftPrintCtx, chosen = c.lines.filter((l, i) => !c.off.has(i));
@@ -13581,6 +13596,8 @@ a.sg-link{text-decoration:none}
         const draftSaveLabel = () => draftIsPhone() ? 'Save to gallery' : 'Download picture';
         function openDraftPrint(ctx) {
             draftPrintCtx = { ...ctx, off: new Set(), canPrice: draftSeeAmounts(ctx.kind), withPrices: ctx.kind === 'sale' && draftSeeAmounts(ctx.kind) };
+            const canVat = !!state.vatRegistered && draftPrintCtx.canPrice;
+            draftPrintCtx.vat = canVat && ctx.kind === 'sale' && !!(ctx.vat ?? currentBizProfile.defaultVat);
             let m = document.getElementById('draft-print-modal');
             if (!m) {
                 m = document.createElement('div'); m.id = 'draft-print-modal';
@@ -13594,7 +13611,8 @@ a.sg-link{text-decoration:none}
                 <div style="max-height:200px; overflow:auto; border:1px solid var(--border); border-radius:8px; padding:6px 10px; margin-bottom:10px;">
                     ${c.lines.map((l, i) => `<label class="check-label" style="display:flex; gap:8px; align-items:center; padding:4px 0; font-size:14px;"><input type="checkbox" checked onchange="draftPrintToggle(${i},this.checked)"> <span style="flex:1;">${escHtml(l.desc)}</span><span style="color:var(--text-light);">&times; ${l.qty}</span></label>`).join('')}
                 </div>
-                ${c.canPrice ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.withPrices ? 'checked' : ''} onchange="draftPrintPrices(this.checked)"> Include prices</label>` : ''}
+                ${c.canPrice ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.withPrices ? 'checked' : ''} onchange="draftPrintPrices(this.checked)" id="draft-print-prices"> Include prices</label>` : ''}
+                ${canVat ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.vat ? 'checked' : ''} onchange="draftPrintVat(this.checked)"> Include VAT (15%)</label>` : ''}
                 <div id="draft-print-preview" style="border:1px solid var(--border); border-radius:8px; padding:6px; text-align:center; background:#fff; margin-bottom:12px;"></div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
                     <button type="button" class="btn btn-ghost" onclick="draftPrintClose()">Close</button>
@@ -13606,30 +13624,49 @@ a.sg-link{text-decoration:none}
         }
         function draftPrintToggle(i, on) { if (on) draftPrintCtx.off.delete(i); else draftPrintCtx.off.add(i); draftPrintPreview(); }
         function draftPrintPrices(on) { draftPrintCtx.withPrices = on; draftPrintPreview(); }
+        function draftPrintVat(on) {
+            draftPrintCtx.vat = on;
+            if (on) { draftPrintCtx.withPrices = true; const p = document.getElementById('draft-print-prices'); if (p) p.checked = true; }
+            draftPrintPreview();
+        }
         function draftPrintClose() { const m = document.getElementById('draft-print-modal'); if (m) m.style.display = 'none'; draftPrintCtx = null; }
         function draftPrintPreview() {
             const box = document.getElementById('draft-print-preview'); if (!box) return;
             const cv = draftPrintCanvas();
             box.innerHTML = cv ? `<img src="${cv.toDataURL('image/png')}" style="max-width:100%; height:auto;" alt="Preview">` : '<div style="padding:24px; color:var(--text-light);">Tick at least one item.</div>';
         }
+        // A web page cannot write into the phone's gallery by itself, so show the picture full screen
+        // for the press-and-hold save (iPhone: Save to Photos; Android: Download image).
+        function draftSaveScreen(src) {
+            const d = document.createElement('div');
+            d.style.cssText = 'position:fixed; inset:0; z-index:10060; background:#000; overflow:auto; padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px)); text-align:center; color:#fff;';
+            const tip = draftIsIOS() ? 'Press and hold the picture, then tap <b>Save to Photos</b>.'
+                : 'Saved. Look in your Gallery under <b>Download</b>. If it is not there, press and hold the picture, then tap <b>Download image</b>.';
+            d.innerHTML = `<p style="margin:0 0 12px; font-size:15px;">${tip}</p><img alt="List" style="max-width:100%; height:auto; -webkit-touch-callout:default; -webkit-user-select:auto; user-select:auto; pointer-events:auto;"><div><button type="button" class="btn" style="margin-top:14px;">Done</button></div>`;
+            d.querySelector('img').src = src;
+            d.querySelector('button').onclick = () => d.remove();
+            document.body.appendChild(d);
+        }
         async function draftPrintOut(share) {
             const c = draftPrintCtx, cv = draftPrintCanvas();
             if (!cv) return alert('Tick at least one item first.');
             const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-            const name = (draftWord(c.kind).short.toLowerCase() + '-list-' + (c.party || 'basket') + '-' + todayISO()).replace(/[^\p{L}\p{N}\-]+/gu, '_') + '.png';
+            const name = ((c.kind === 'sale' ? 'proforma-' : 'purchase-list-') + (c.party || 'basket') + '-' + todayISO()).replace(/[^\p{L}\p{N}\-]+/gu, '_') + '.png';
             const n = c.lines.filter((l, i) => !c.off.has(i)).length, withP = c.withPrices && c.canPrice;
             let done = false;
-            let viaSheet = share;
-            if (!share && draftIsIOS()) { try { viaSheet = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], name, { type: 'image/png' })] })); } catch (e) { viaSheet = false; } }
-            if (viaSheet) {
+            if (share) {
                 try {
                     const file = new File([blob], name, { type: 'image/png' });
                     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); done = true; }
                     else alert('Sharing is not available on this device. Use ' + draftSaveLabel() + ' instead.');
                 } catch (e) { if (e && e.name !== 'AbortError') alert('Could not share the picture. Use ' + draftSaveLabel() + ' instead.'); }
             } else {
-                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-                setTimeout(() => URL.revokeObjectURL(a.href), 4000); done = true;
+                if (!draftIsIOS()) { // Android and computers: direct download, no share sheet
+                    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                }
+                if (draftIsPhone()) draftSaveScreen(cv.toDataURL('image/png'));
+                done = true;
             }
             if (done) addNotification(draftWord(c.kind).short + ' List Printed', `${draftPlural(n)} for ${c.party || 'the basket'} saved as a picture${withP ? ' (with prices)' : ' (without prices)'}.`);
         }
