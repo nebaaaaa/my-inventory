@@ -1330,7 +1330,7 @@ window.MLY_PH_CONFIG = {
                         <div class="form-group" id="sale-vat-group" style="display:none; padding-top: 22px;">
                             <label class="check-label" style="font-size:13px;"><input type="checkbox" id="sale-include-vat"> <span data-i18n="sale.include_vat">Include VAT (15%)</span></label>
                         </div>
-                        <div class="form-group" style="padding-top: 22px;"><button type="submit" class="btn" style="background:var(--success);" data-i18n="sale.post_sale">Post Sale</button> <button type="button" class="btn btn-ghost" onclick="saveCartToDraft('sale', true)">Save to Draft</button> <button type="button" class="btn btn-ghost" onclick="printBasket('sale', true)">Print</button></div>
+                        <div class="form-group" style="padding-top: 22px;"><button type="submit" class="btn" style="background:var(--success);" data-i18n="sale.post_sale">Post Sale</button> <button type="button" class="btn btn-ghost" onclick="saveCartToDraft('sale', true)" data-i18n="draft.save">Save to Draft</button> <button type="button" class="btn btn-ghost" onclick="printBasket('sale', true)" data-i18n="draft.print">Print</button></div>
                     </form>
                 </div>
 
@@ -1385,8 +1385,8 @@ window.MLY_PH_CONFIG = {
                             </div>
                             <button class="btn" style="background:var(--success); width:100%;" onclick="submitSaleCart()" data-i18n="sale.complete_sale">Complete Sale</button>
                             <div style="display:flex; gap:8px; margin-top:8px;">
-                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="saveCartToDraft('sale')">Save to Draft</button>
-                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="printBasket('sale')">Print</button>
+                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="saveCartToDraft('sale')" data-i18n="draft.save">Save to Draft</button>
+                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="printBasket('sale')" data-i18n="draft.print">Print</button>
                             </div>
                         </div>
                     </div>
@@ -1436,11 +1436,11 @@ window.MLY_PH_CONFIG = {
                     <button type="button" role="tab" id="drafts-tab-purchase" onclick="setDraftsTab('purchase')"><span data-i18n="nav.purchase">Purchase</span><i></i></button>
                 </div>
                 <div id="sale-drafts-card" role="tabpanel" style="display:none;">
-                    <div class="card" id="sale-drafts-empty" style="display:none; text-align:center; color:var(--text-light);">No sales drafts yet. In a multi-item sale, press Save to Draft to keep a basket for later.</div>
+                    <div class="card" id="sale-drafts-empty" style="display:none; text-align:center; color:var(--text-light);" data-i18n="draft.empty_sale">No sales drafts yet. In a multi-item sale, press Save to Draft to keep a basket for later.</div>
                     <div id="sale-drafts-body"></div>
                 </div>
                 <div id="purchase-drafts-card" role="tabpanel" style="display:none;">
-                    <div class="card" id="purchase-drafts-empty" style="display:none; text-align:center; color:var(--text-light);">No purchase drafts yet. In a multi-item purchase, press Save to Draft to keep a basket for later.</div>
+                    <div class="card" id="purchase-drafts-empty" style="display:none; text-align:center; color:var(--text-light);" data-i18n="draft.empty_purchase">No purchase drafts yet. In a multi-item purchase, press Save to Draft to keep a basket for later.</div>
                     <div id="purchase-drafts-body"></div>
                 </div>
             </div>
@@ -1483,7 +1483,7 @@ window.MLY_PH_CONFIG = {
                             <label data-i18n="sale.channel">Channel</label>
                             <select id="pur-channel" onchange="handleChannelSelectChange(this)" onfocus="this.dataset.prevValue=this.value"><option value="Cash">Cash</option><option value="Mobile banking">Mobile banking</option></select>
                         </div>
-                        <div class="form-group" style="padding-top: 22px;"><button type="submit" class="btn" data-i18n="pur.commit_purchase">Commit Purchase</button> <button type="button" class="btn btn-ghost" onclick="saveCartToDraft('purchase', true)">Save to Draft</button> <button type="button" class="btn btn-ghost" onclick="printBasket('purchase', true)">Print</button></div>
+                        <div class="form-group" style="padding-top: 22px;"><button type="submit" class="btn" data-i18n="pur.commit_purchase">Commit Purchase</button> <button type="button" class="btn btn-ghost" onclick="saveCartToDraft('purchase', true)" data-i18n="draft.save">Save to Draft</button> <button type="button" class="btn btn-ghost" onclick="printBasket('purchase', true)" data-i18n="draft.print">Print</button></div>
                     </form>
                 </div>
 
@@ -1540,8 +1540,8 @@ window.MLY_PH_CONFIG = {
                             </div>
                             <button class="btn" style="width:100%;" onclick="submitPurchaseCart()" data-i18n="pur.complete_purchase">Complete Purchase</button>
                             <div style="display:flex; gap:8px; margin-top:8px;">
-                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="saveCartToDraft('purchase')">Save to Draft</button>
-                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="printBasket('purchase')">Print</button>
+                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="saveCartToDraft('purchase')" data-i18n="draft.save">Save to Draft</button>
+                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="printBasket('purchase')" data-i18n="draft.print">Print</button>
                             </div>
                         </div>
                     </div>
@@ -4300,7 +4300,7 @@ a.sg-link{text-decoration:none}
                 'sale.sale_type': 'Sale Type', 'sale.post_sale': 'Post Sale', 'sale.multi_item_sale': 'Multi-Item Sale',
                 'sale.back_to_single': '← Back to single-item sale', 'sale.add_to_basket': 'Add to Basket',
                 'sale.line_total': 'Line Total', 'sale.remove': 'Remove', 'sale.no_items_yet': 'No items added yet.',
-                'sale.basket_total': 'Basket Total', 'sale.complete_sale': 'Complete Sale', 'sale.history': 'Sales History',
+                'sale.basket_total': 'Basket Total', 'sale.complete_sale': 'Complete Sale', 'draft.save': "Save to Draft", 'draft.print': "Print", 'draft.del_ticked': "Delete Ticked", 'draft.del_all': "Delete All", 'draft.word': "Draft", 'draft.saved_on': "Saved on", 'draft.ticked': "{n} of {m} items ticked", 'draft.tick_print': "Tick the draft items you want to print first.", 'draft.empty_sale': "No sales drafts yet. In a multi-item sale, press Save to Draft to keep a basket for later.", 'draft.empty_purchase': "No purchase drafts yet. In a multi-item purchase, press Save to Draft to keep a basket for later.", 'pp.title': "Print as picture", 'pp.hint': "Tick the items to include. The picture can be saved or shared.", 'pp.prices': "Include prices", 'pp.valid': "Prices valid for", 'pp.days': "days", 'pp.close': "Close", 'pp.share': "Share", 'pp.gallery': "Save to gallery", 'pp.download': "Download picture", 'pp.preview': "Preview", 'pp.none': "Tick at least one item.", 'pp.done': "Done", 'pp.no_share': "Sharing is not available on this device. Use {x} instead.", 'pp.share_fail': "Could not share the picture. Use {x} instead.", 'pp.tip_ios': "Press and hold the picture, then tap <b>Save to Photos</b>.", 'pp.tip_android': "Saved. Look in your Gallery under <b>Download</b>. If it is not there, press and hold the picture, then tap <b>Download image</b>.", 'sale.history': 'Sales History',
                 'sale.filter_date': 'Filter Date', 'sale.product': 'Product', 'sale.all': '-- All --',
                 'sale.product_item': 'Product Item', 'sale.unit_price': 'Unit Price', 'sale.total': 'Total',
                 'sale.branch': 'Branch', 'sale.action': 'Action', 'sale.customer_filter': 'Customer',
@@ -4670,7 +4670,7 @@ a.sg-link{text-decoration:none}
                 'sale.sale_type': 'የሽያጭ ዓይነት', 'sale.post_sale': 'ሽያጭ አስመዝግብ', 'sale.multi_item_sale': 'የብዙ ዕቃ ሽያጭ',
                 'sale.back_to_single': '← ወደ ነጠላ ዕቃ ሽያጭ ተመለስ', 'sale.add_to_basket': 'ወደ ቅርጫት ጨምር',
                 'sale.line_total': 'የመስመር ድምር', 'sale.remove': 'አስወግድ', 'sale.no_items_yet': 'እስካሁን ምንም ዕቃ አልታከለም።',
-                'sale.basket_total': 'የቅርጫት ድምር', 'sale.complete_sale': 'ሽያጭ ጨርስ', 'sale.history': 'የሽያጭ ታሪክ',
+                'sale.basket_total': 'የቅርጫት ድምር', 'sale.complete_sale': 'ሽያጭ ጨርስ', 'draft.save': "ረቂቅ አስቀምጥ", 'draft.print': "አትም", 'draft.del_ticked': "የተመረጡትን ሰርዝ", 'draft.del_all': "ሁሉንም ሰርዝ", 'draft.word': "ረቂቅ", 'draft.saved_on': "የተቀመጠበት ቀን", 'draft.ticked': "ከ{m} ዕቃዎች {n} ተመርጠዋል", 'draft.tick_print': "መጀመሪያ ማተም የሚፈልጉትን ዕቃዎች ይምረጡ።", 'draft.empty_sale': "እስካሁን የሽያጭ ረቂቅ የለም። ብዙ ዕቃ ባለው ሽያጭ ላይ ቅርጫቱን ለኋላ ለማስቀመጥ “ረቂቅ አስቀምጥ” ይጫኑ።", 'draft.empty_purchase': "እስካሁን የግዢ ረቂቅ የለም። ብዙ ዕቃ ባለው ግዢ ላይ ቅርጫቱን ለኋላ ለማስቀመጥ “ረቂቅ አስቀምጥ” ይጫኑ።", 'pp.title': "እንደ ምስል አትም", 'pp.hint': "የሚካተቱትን ዕቃዎች ይምረጡ። ምስሉን ማስቀመጥ ወይም ማጋራት ይችላሉ።", 'pp.prices': "ዋጋዎችን አካትት", 'pp.valid': "ዋጋው የሚያገለግለው ለ", 'pp.days': "ቀናት", 'pp.close': "ዝጋ", 'pp.share': "አጋራ", 'pp.gallery': "ወደ ጋለሪ አስቀምጥ", 'pp.download': "ምስሉን አውርድ", 'pp.preview': "ቅድመ እይታ", 'pp.none': "ቢያንስ አንድ ዕቃ ይምረጡ።", 'pp.done': "ተከናውኗል", 'pp.no_share': "በዚህ መሣሪያ ማጋራት አይቻልም። በምትኩ “{x}” ይጠቀሙ።", 'pp.share_fail': "ምስሉን ማጋራት አልተቻለም። በምትኩ “{x}” ይጠቀሙ።", 'pp.tip_ios': "ምስሉን ተጭነው ይያዙ፣ ከዚያ <b>Save to Photos</b> ይንኩ።", 'pp.tip_android': "ተቀምጧል። በጋለሪዎ <b>Download</b> ውስጥ ይመልከቱ። እዚያ ከሌለ ምስሉን ተጭነው ይያዙ፣ ከዚያ <b>Download image</b> ይንኩ።", 'sale.history': 'የሽያጭ ታሪክ',
                 'sale.filter_date': 'በቀን ማጣሪያ', 'sale.product': 'ምርት', 'sale.all': '-- ሁሉም --',
                 'sale.product_item': 'የምርት ዕቃ', 'sale.unit_price': 'የአንድ ዋጋ', 'sale.total': 'ድምር',
                 'sale.branch': 'ቅርንጫፍ', 'sale.action': 'ተግባር', 'sale.customer_filter': 'ደንበኛ',
@@ -5073,6 +5073,7 @@ a.sg-link{text-decoration:none}
             document.body.style.fontFamily = lang === 'am' ? "'Noto Sans Ethiopic', var(--font-body, sans-serif)" : '';
             applyStaticTranslations();
             if (window.amDomRefresh) window.amDomRefresh();
+            try { renderAllDrafts(); } catch (e) { } // Drafts page switches language at once
             const activePanel = document.querySelector('.view-panel.active');
             if (activePanel) {
                 const activeViewId = activePanel.id.replace('view-', '');
@@ -8093,6 +8094,11 @@ a.sg-link{text-decoration:none}
             });
             return best && best.type && best.type !== 'Walk in' ? best.type : null;
         }
+        // Back to "Walk in", as the single-item form does after it is cleared
+        function resetSaleType(sel) {
+            if (!sel) return;
+            sel.value = 'Walk in'; sel.dataset.prevValue = 'Walk in'; sel.dataset.manual = ''; sel.dataset.auto = '';
+        }
         function wireCustomerSaleType(custId, typeId) {
             const inp = document.getElementById(custId), sel = document.getElementById(typeId);
             if (!inp || !sel || inp.dataset.autoType) return;
@@ -8101,11 +8107,11 @@ a.sg-link{text-decoration:none}
             inp.addEventListener('focus', () => { if (!inp.value.trim()) sel.dataset.manual = ''; });
             const apply = () => {
                 const name = inp.value.trim();
-                if (!name) { sel.dataset.manual = ''; return; }
+                if (!name) { sel.dataset.manual = ''; if (sel.dataset.auto === '1') resetSaleType(sel); return; }
                 if (sel.dataset.manual === '1') return;
                 if (/^walk[\s-]?in$/i.test(name)) return;
                 const target = [rememberedSaleTypeFor(name), 'Customer'].find(ty => ty && [...sel.options].some(o => o.value === ty));
-                if (target) { sel.value = target; sel.dataset.prevValue = target; }
+                if (target) { sel.value = target; sel.dataset.prevValue = target; sel.dataset.auto = '1'; }
             };
             inp.addEventListener('input', apply);
             inp.addEventListener('change', apply);
@@ -11848,6 +11854,7 @@ a.sg-link{text-decoration:none}
                 syncChannelDropdownEl('cart-sale-channel', BASE_SALE_CHANNELS);
                 try { applyDefaultChannel('sales', true); } catch (e) { }
                 syncCartSaleTypeDropdown();
+                if (!document.getElementById('cart-sale-customer').value.trim()) resetSaleType(document.getElementById('cart-sale-type'));
                 const amtField = document.getElementById('cart-sale-amount-paid');
                 amtField.dataset.touched = '';
                 amtField.value = '';
@@ -12057,6 +12064,7 @@ a.sg-link{text-decoration:none}
             document.getElementById('cart-sale-include-vat').checked = !!(state.vatRegistered && currentBizProfile.defaultVat);
             renderSaleCartTable();
             document.getElementById('cart-sale-customer').value = '';
+            resetSaleType(document.getElementById('cart-sale-type'));
             syncTransactionalProductDropdownOptions(); renderSalesLogTable();
             toggleSaleCartMode(false);
             const payNote = remaining <= 0.001 ? '' : ` (ETB ${amountPaidNow.money2()} paid now, ETB ${remaining.money2()} owed)`;
@@ -13331,7 +13339,7 @@ a.sg-link{text-decoration:none}
             } else if (kind === 'purchase') {
                 purchaseCart = []; document.getElementById('cart-pur-amount-paid').dataset.touched = ''; renderPurchaseCartTable(); document.getElementById('cart-pur-supplier').value = '';
             } else {
-                saleCart = []; document.getElementById('cart-sale-amount-paid').dataset.touched = ''; renderSaleCartTable(); document.getElementById('cart-sale-customer').value = '';
+                saleCart = []; document.getElementById('cart-sale-amount-paid').dataset.touched = ''; renderSaleCartTable(); document.getElementById('cart-sale-customer').value = ''; resetSaleType(document.getElementById('cart-sale-type'));
             }
             addNotification(w.short + ' Draft Saved', `${draftPlural(n)} saved as a draft for ${shownParty}.`, draftSeeAmounts(kind) ? `Total ETB ${total.money2()}` : '');
             draftsTab = kind;
@@ -13403,11 +13411,11 @@ a.sg-link{text-decoration:none}
                 const shown = n => see ? n.money2() : lock;
                 return `<div class="card">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <h2 style="border:none; margin-bottom:0; padding-bottom:0;">${escHtml(L.title)} <span style="font-size:12px; font-weight:600; color:var(--accent);">&middot; Draft</span></h2>
+                        <h2 style="border:none; margin-bottom:0; padding-bottom:0;">${escHtml(L.title)} <span style="font-size:12px; font-weight:600; color:var(--accent);">&middot; ${t('draft.word')}</span></h2>
                         <span style="font-size:12px; color:var(--text-light);">${escHtml(when(g.last))}</span>
                     </div>
                     <div class="filter-panel" style="margin-top:14px;">
-                        <div class="form-group"><label>Saved on</label><input type="text" readonly value="${escHtml(day(g.last))}" style="background:var(--bg);"></div>
+                        <div class="form-group"><label>${t('draft.saved_on')}</label><input type="text" readonly value="${escHtml(day(g.last))}" style="background:var(--bg);"></div>
                         <div class="form-group"><label>${escHtml(L.party)}</label><input type="text" readonly value="${escHtml(g.ls[g.ls.length - 1].party)}" style="background:var(--bg);"></div>
                     </div>
                     <div style="overflow-x:auto;"><table>
@@ -13424,12 +13432,12 @@ a.sg-link{text-decoration:none}
                             <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:700; color:var(--primary); margin-bottom:4px;">
                                 <span>${escHtml(L.total)}</span><span class="num">${see ? 'ETB ' + total.money2() : lock}</span>
                             </div>
-                            <div style="font-size:12px; color:var(--text-light); margin-bottom:12px; text-align:right;">${ticked.length} of ${g.ls.length} ${g.ls.length === 1 ? 'item' : 'items'} ticked</div>
+                            <div style="font-size:12px; color:var(--text-light); margin-bottom:12px; text-align:right;">${t('draft.ticked').replace('{n}', ticked.length).replace('{m}', g.ls.length)}</div>
                             <button class="btn" style="width:100%;${isP ? '' : ' background:var(--success);'}" onclick="draftComplete(${arg(g.key)})">${escHtml(L.done)}</button>
                             <div style="display:flex; gap:8px; margin-top:8px;">
-                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="draftPrint(${arg(g.key)})">Print</button>
-                                <button type="button" class="btn btn-danger" style="flex:1;" onclick="draftDelete(${arg(g.key)},false)">Delete Ticked</button>
-                                <button type="button" class="btn btn-danger" style="flex:1;" onclick="draftDelete(${arg(g.key)},true)">Delete All</button>
+                                <button type="button" class="btn btn-ghost" style="flex:1;" onclick="draftPrint(${arg(g.key)})">${t('draft.print')}</button>
+                                <button type="button" class="btn btn-danger" style="flex:1;" onclick="draftDelete(${arg(g.key)},false)">${t('draft.del_ticked')}</button>
+                                <button type="button" class="btn btn-danger" style="flex:1;" onclick="draftDelete(${arg(g.key)},true)">${t('draft.del_all')}</button>
                             </div>
                         </div>
                     </div>
@@ -13479,6 +13487,7 @@ a.sg-link{text-decoration:none}
                 toggleSaleCartMode(true);
                 saleCart = ok.map(d => ({ comp: d.comp, desc: d.desc, category: d.category, qty: d.qty, price: d.amount, draftId: d.id }));
                 document.getElementById('cart-sale-customer').value = party === 'Walk-in' ? '' : party;
+                document.getElementById('cart-sale-customer').dispatchEvent(new Event('change'));
                 renderSaleCartTable();
                 document.getElementById('sale-cart-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
@@ -13502,7 +13511,7 @@ a.sg-link{text-decoration:none}
         }
         function draftPrint(kind, enc) {
             const ls = draftTicked(kind, enc);
-            if (!ls.length) return alert('Tick the draft items you want to print first.');
+            if (!ls.length) return alert(t('draft.tick_print'));
             const vat = kind === 'sale' && ['cart-sale-include-vat', 'sale-include-vat'].some(id => { const e = document.getElementById(id); return !!(e && e.checked); }); // follow the Sales page VAT tick
             openDraftPrint({ kind, vat, party: ls[0].party, lines: ls.map(d => ({ desc: d.desc, category: d.category, qty: d.qty, amount: d.amount })) });
         }
@@ -13535,7 +13544,7 @@ a.sg-link{text-decoration:none}
             // Proforma footer: amount in words, signature, validity note
             probe.font = 'italic 15px ' + FONT;
             const words = info.proforma ? (withPrices ? draftWrap(probe, amountInWordsEN(total), W - 2 * P - 20) : [' ']) : [];
-            const footH = info.proforma ? 176 + words.length * 22 : 0;
+            const footH = info.proforma ? 150 + words.length * 22 : 0;
             const H = 150 + o + 38 + rows.reduce((s, r) => s + rowH(r), 0) + (withPrices ? (vatOn ? 126 : 70) : 24) + footH + 66;
             const cv = createCanvas(W * S, H * S), g = cv.getContext('2d');
             g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
@@ -13571,7 +13580,7 @@ a.sg-link{text-decoration:none}
             if (withPrices) {
                 g.fillStyle = '#171B34'; g.fillRect(P, y + 6, W - 2 * P, 2);
                 if (vatOn) {
-                    [['Sub Total (before VAT)', pre(total)], ['VAT (15%)', total - pre(total)]].forEach(([k, v], j) => {
+                    [['Subtotal', pre(total)], ['VAT (15%)', total - pre(total)]].forEach(([k, v], j) => {
                         txt(k, priceR, y + 34 + j * 26, '16px ' + FONT, '#333', 'right');
                         txt(v.money2(), totR, y + 34 + j * 26, '16px ' + FONT, '#111', 'right');
                     });
@@ -13581,12 +13590,12 @@ a.sg-link{text-decoration:none}
             }
             if (info.proforma) {
                 let fy = H - 66 - footH + 22;
-                txt('የገንዘቡ ልክ በፊደል / Amount in Words', P, fy, 'bold 14px ' + FONT, '#333');
+                txt('Amount in Words', P, fy, 'bold 14px ' + FONT, '#333');
                 g.fillStyle = '#eceef1'; g.fillRect(P, fy + 10, W - 2 * P, words.length * 22 + 12);
                 words.forEach((ln, k) => txt(ln, P + 10, fy + 32 + k * 22, 'italic 15px ' + FONT, '#111'));
                 fy += words.length * 22 + 58;
                 const rule = (x, y, w) => { g.fillStyle = '#555'; g.fillRect(x, y, w, 1); };
-                const sign = 'ያዘጋጀው ፊርማ / Prepared by (signature)';
+                const sign = 'Prepared by (signature)';
                 txt(sign, P, fy, '15px ' + FONT, '#222');
                 rule(P + g.measureText(sign).width + 8, fy + 3, 220);
                 // one line of the note, with the number of days written on a blank
@@ -13597,8 +13606,7 @@ a.sg-link{text-decoration:none}
                     rule(x, y + 3, 60);
                     txt(after, x + 66, y, '15px ' + FONT, '#222');
                 };
-                note('ማሳሰቢያ፡- ይህ የዋጋ ማቅረቢያ የሚያገለግለው ለ', 'ቀናት ብቻ ነው።', fy + 40);
-                note('N.B:- The validity of this Proforma Invoice is for', 'days only.', fy + 66);
+                note('N.B:- The validity of this Proforma Invoice is for', 'days only.', fy + 40);
             }
             txt('Printed ' + new Date().toLocaleString(), W / 2, H - 46, '11px ' + FONT, '#999', 'center');
             const credit = 'Made with Meleya Software Solutions'; g.font = 'bold 12px ' + FONT;
@@ -13619,7 +13627,7 @@ a.sg-link{text-decoration:none}
         // Phones (iPhone / Android phone) see "Save to gallery"; computers and tablets keep "Download picture".
         const draftIsPhone = () => /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || '');
         const draftIsIOS = () => /iPhone|iPod/i.test(navigator.userAgent || '');
-        const draftSaveLabel = () => draftIsPhone() ? 'Save to gallery' : 'Download picture';
+        const draftSaveLabel = () => t(draftIsPhone() ? 'pp.gallery' : 'pp.download');
         function openDraftPrint(ctx) {
             draftPrintCtx = { ...ctx, off: new Set(), canPrice: draftSeeAmounts(ctx.kind), withPrices: ctx.kind === 'sale' && draftSeeAmounts(ctx.kind) };
             const canVat = !!state.vatRegistered && draftPrintCtx.canPrice;
@@ -13635,18 +13643,18 @@ a.sg-link{text-decoration:none}
             }
             const c = draftPrintCtx;
             m.innerHTML = `<div style="background:var(--surface,#fff); color:var(--text); border-radius:10px; max-width:560px; width:100%; padding:18px; box-shadow:var(--shadow-lg);">
-                <h3 style="margin:0 0 4px;">Print as picture</h3>
-                <div style="font-size:12px; color:var(--text-light); margin-bottom:12px;">Tick the items to include. The picture can be saved or shared.</div>
+                <h3 style="margin:0 0 4px;">${t('pp.title')}</h3>
+                <div style="font-size:12px; color:var(--text-light); margin-bottom:12px;">${t('pp.hint')}</div>
                 <div style="max-height:200px; overflow:auto; border:1px solid var(--border); border-radius:8px; padding:6px 10px; margin-bottom:10px;">
                     ${c.lines.map((l, i) => `<label class="check-label" style="display:flex; gap:8px; align-items:center; padding:4px 0; font-size:14px;"><input type="checkbox" checked onchange="draftPrintToggle(${i},this.checked)"> <span style="flex:1;">${escHtml(l.desc)}</span><span style="color:var(--text-light);">&times; ${l.qty}</span></label>`).join('')}
                 </div>
-                ${c.canPrice ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.withPrices ? 'checked' : ''} onchange="draftPrintPrices(this.checked)" id="draft-print-prices"> Include prices</label>` : ''}
-                ${canVat ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.vat ? 'checked' : ''} onchange="draftPrintVat(this.checked)"> Include VAT (15%)</label>` : ''}
-                ${c.kind === 'sale' ? `<label style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px; text-transform:none;">Prices valid for <input type="number" min="1" step="1" inputmode="numeric" value="${escHtml(c.days)}" oninput="draftPrintDays(this.value)" style="width:80px;"> days</label>` : ''}
+                ${c.canPrice ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.withPrices ? 'checked' : ''} onchange="draftPrintPrices(this.checked)" id="draft-print-prices"> ${t('pp.prices')}</label>` : ''}
+                ${canVat ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.vat ? 'checked' : ''} onchange="draftPrintVat(this.checked)"> ${t('sale.include_vat')}</label>` : ''}
+                ${c.kind === 'sale' ? `<label style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px; text-transform:none;">${t('pp.valid')} <input type="number" min="1" step="1" inputmode="numeric" value="${escHtml(c.days)}" oninput="draftPrintDays(this.value)" style="width:80px;"> ${t('pp.days')}</label>` : ''}
                 <div id="draft-print-preview" style="border:1px solid var(--border); border-radius:8px; padding:6px; text-align:center; background:#fff; margin-bottom:12px;"></div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-                    <button type="button" class="btn btn-ghost" onclick="draftPrintClose()">Close</button>
-                    <button type="button" class="btn btn-ghost" id="draft-print-share" onclick="draftPrintOut(true)">Share</button>
+                    <button type="button" class="btn btn-ghost" onclick="draftPrintClose()">${t('pp.close')}</button>
+                    <button type="button" class="btn btn-ghost" id="draft-print-share" onclick="draftPrintOut(true)">${t('pp.share')}</button>
                     <button type="button" class="btn" onclick="draftPrintOut(false)">${draftSaveLabel()}</button>
                 </div></div>`;
             m.style.display = 'flex';
@@ -13668,23 +13676,22 @@ a.sg-link{text-decoration:none}
         function draftPrintPreview() {
             const box = document.getElementById('draft-print-preview'); if (!box) return;
             const cv = draftPrintCanvas();
-            box.innerHTML = cv ? `<img src="${cv.toDataURL('image/png')}" style="max-width:100%; height:auto;" alt="Preview">` : '<div style="padding:24px; color:var(--text-light);">Tick at least one item.</div>';
+            box.innerHTML = cv ? `<img src="${cv.toDataURL('image/png')}" style="max-width:100%; height:auto;" alt="${t('pp.preview')}">` : `<div style="padding:24px; color:var(--text-light);">${t('pp.none')}</div>`;
         }
         // A web page cannot write into the phone's gallery by itself, so show the picture full screen
         // for the press-and-hold save (iPhone: Save to Photos; Android: Download image).
         function draftSaveScreen(src) {
             const d = document.createElement('div');
             d.style.cssText = 'position:fixed; inset:0; z-index:10060; background:#000; overflow:auto; padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px)); text-align:center; color:#fff;';
-            const tip = draftIsIOS() ? 'Press and hold the picture, then tap <b>Save to Photos</b>.'
-                : 'Saved. Look in your Gallery under <b>Download</b>. If it is not there, press and hold the picture, then tap <b>Download image</b>.';
-            d.innerHTML = `<p style="margin:0 0 12px; font-size:15px;">${tip}</p><img alt="List" style="max-width:100%; height:auto; -webkit-touch-callout:default; -webkit-user-select:auto; user-select:auto; pointer-events:auto;"><div><button type="button" class="btn" style="margin-top:14px;">Done</button></div>`;
+            const tip = t(draftIsIOS() ? 'pp.tip_ios' : 'pp.tip_android');
+            d.innerHTML = `<p style="margin:0 0 12px; font-size:15px;">${tip}</p><img alt="List" style="max-width:100%; height:auto; -webkit-touch-callout:default; -webkit-user-select:auto; user-select:auto; pointer-events:auto;"><div><button type="button" class="btn" style="margin-top:14px;">${t('pp.done')}</button></div>`;
             d.querySelector('img').src = src;
             d.querySelector('button').onclick = () => d.remove();
             document.body.appendChild(d);
         }
         async function draftPrintOut(share) {
             const c = draftPrintCtx, cv = draftPrintCanvas();
-            if (!cv) return alert('Tick at least one item first.');
+            if (!cv) return alert(t('pp.none'));
             const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
             const name = ((c.kind === 'sale' ? 'proforma-' : 'purchase-list-') + (c.party || 'basket') + '-' + todayISO()).replace(/[^\p{L}\p{N}\-]+/gu, '_') + '.png';
             const n = c.lines.filter((l, i) => !c.off.has(i)).length, withP = c.withPrices && c.canPrice;
@@ -13693,8 +13700,8 @@ a.sg-link{text-decoration:none}
                 try {
                     const file = new File([blob], name, { type: 'image/png' });
                     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); done = true; }
-                    else alert('Sharing is not available on this device. Use ' + draftSaveLabel() + ' instead.');
-                } catch (e) { if (e && e.name !== 'AbortError') alert('Could not share the picture. Use ' + draftSaveLabel() + ' instead.'); }
+                    else alert(t('pp.no_share').replace('{x}', draftSaveLabel()));
+                } catch (e) { if (e && e.name !== 'AbortError') alert(t('pp.share_fail').replace('{x}', draftSaveLabel())); }
             } else {
                 if (!draftIsIOS()) { // Android and computers: direct download, no share sheet
                     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -13747,6 +13754,7 @@ a.sg-link{text-decoration:none}
                 } else {
                     toggleSaleCartMode(true); saleCart = items;
                     document.getElementById('cart-sale-customer').value = rec.party || '';
+                    document.getElementById('cart-sale-customer').dispatchEvent(new Event('change'));
                     renderSaleCartTable();
                 }
                 restored.push(kind);
