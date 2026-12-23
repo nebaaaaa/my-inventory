@@ -13543,8 +13543,9 @@ a.sg-link{text-decoration:none}
             const o = (info.phone ? 22 : 0) + 12; // room for the centred title and the phone number
             // Proforma footer: amount in words, signature, validity note
             probe.font = 'italic 15px ' + FONT;
-            const words = info.proforma ? (withPrices ? draftWrap(probe, amountInWordsEN(total), W - 2 * P - 20) : [' ']) : [];
-            const footH = info.proforma ? 150 + words.length * 22 : 0;
+            const showFoot = !!info.proforma && withPrices; // no prices, no proforma footer
+            const words = showFoot ? draftWrap(probe, amountInWordsEN(total), W - 2 * P - 20) : [];
+            const footH = showFoot ? 150 + words.length * 22 : 0;
             const H = 150 + o + 38 + rows.reduce((s, r) => s + rowH(r), 0) + (withPrices ? (vatOn ? 126 : 70) : 24) + footH + 66;
             const cv = createCanvas(W * S, H * S), g = cv.getContext('2d');
             g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'alphabetic';
@@ -13579,16 +13580,18 @@ a.sg-link{text-decoration:none}
             });
             if (withPrices) {
                 g.fillStyle = '#171B34'; g.fillRect(P, y + 6, W - 2 * P, 2);
+                const sumX = 540; // Subtotal, VAT and Grand Total start at the same left edge
                 if (vatOn) {
                     [['Subtotal', pre(total)], ['VAT (15%)', total - pre(total)]].forEach(([k, v], j) => {
-                        txt(k, priceR, y + 34 + j * 26, '16px ' + FONT, '#333', 'right');
+                        txt(k, sumX, y + 34 + j * 26, '16px ' + FONT, '#333');
                         txt(v.money2(), totR, y + 34 + j * 26, '16px ' + FONT, '#111', 'right');
                     });
                     y += 56;
                 }
-                txt((vatOn ? 'Grand Total' : 'Total') + '  ETB ' + total.money2(), totR, y + 40, 'bold 20px ' + FONT, '#171B34', 'right');
+                txt(vatOn ? 'Grand Total' : 'Total', sumX, y + 40, 'bold 20px ' + FONT, '#171B34');
+                txt('ETB ' + total.money2(), totR, y + 40, 'bold 20px ' + FONT, '#171B34', 'right');
             }
-            if (info.proforma) {
+            if (showFoot) {
                 let fy = H - 66 - footH + 22;
                 txt('Amount in Words', P, fy, 'bold 14px ' + FONT, '#333');
                 g.fillStyle = '#eceef1'; g.fillRect(P, fy + 10, W - 2 * P, words.length * 22 + 12);
@@ -13650,7 +13653,7 @@ a.sg-link{text-decoration:none}
                 </div>
                 ${c.canPrice ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.withPrices ? 'checked' : ''} onchange="draftPrintPrices(this.checked)" id="draft-print-prices"> ${t('pp.prices')}</label>` : ''}
                 ${canVat ? `<label class="check-label" style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px;"><input type="checkbox" ${c.vat ? 'checked' : ''} onchange="draftPrintVat(this.checked)"> ${t('sale.include_vat')}</label>` : ''}
-                ${c.kind === 'sale' ? `<label style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px; text-transform:none;">${t('pp.valid')} <input type="number" min="1" step="1" inputmode="numeric" value="${escHtml(c.days)}" oninput="draftPrintDays(this.value)" style="width:80px;"> ${t('pp.days')}</label>` : ''}
+                ${c.kind === 'sale' ? `<label style="display:flex; gap:8px; align-items:center; font-size:14px; margin-bottom:10px; text-transform:none;">${t('pp.valid')} <input data-days type="number" min="1" step="1" inputmode="numeric" value="${escHtml(c.days)}" oninput="draftPrintDays(this.value)" style="width:80px;"> ${t('pp.days')}</label>` : ''}
                 <div id="draft-print-preview" style="border:1px solid var(--border); border-radius:8px; padding:6px; text-align:center; background:#fff; margin-bottom:12px;"></div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
                     <button type="button" class="btn btn-ghost" onclick="draftPrintClose()">${t('pp.close')}</button>
@@ -13675,6 +13678,8 @@ a.sg-link{text-decoration:none}
         function draftPrintClose() { const m = document.getElementById('draft-print-modal'); if (m) m.style.display = 'none'; draftPrintCtx = null; }
         function draftPrintPreview() {
             const box = document.getElementById('draft-print-preview'); if (!box) return;
+            const days = document.querySelector('#draft-print-modal input[data-days]');
+            if (days) days.parentElement.style.display = draftPrintCtx.withPrices ? 'flex' : 'none'; // validity only shows with prices
             const cv = draftPrintCanvas();
             box.innerHTML = cv ? `<img src="${cv.toDataURL('image/png')}" style="max-width:100%; height:auto;" alt="${t('pp.preview')}">` : `<div style="padding:24px; color:var(--text-light);">${t('pp.none')}</div>`;
         }
