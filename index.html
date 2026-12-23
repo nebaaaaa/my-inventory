@@ -12680,6 +12680,35 @@ a.sg-link{text-decoration:none}
                 .sig span.line { display: inline-block; width: 170px; border-bottom: 1px solid #555; }
                 .invalid { margin-top: 30px; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: .3px; }
                 .foot { margin-top: 8px; border-top: 1px solid #999; padding-top: 4px; font-size: 10.5px; color: #666; display: flex; justify-content: space-between; }
+                /* Cash Sales Attachment only: A5 sheet. These override the A4 sizes above. */
+                ${title === 'Cash Sales Attachment' ? `
+                @page { size: A5 portrait; margin: 8mm; }
+                body { font-size: 10px; }
+                .wm { font-size: 80px; }
+                .biz { font-size: 15px; }
+                .biz-sub { font-size: 9px; }
+                .doc-title { font-size: 13px; }
+                .boxes { gap: 6px; }
+                .box { padding: 4px 6px; }
+                .box.right { flex-basis: 42%; }
+                .kv { gap: 5px; padding: 1px 0; }
+                .kv .k { flex-basis: 60px; }
+                .blank { min-width: 70px; }
+                table.items { margin-top: 8px; }
+                table.items th, table.items td { font-size: 9.5px; padding: 3px 4px; }
+                .c { width: 24px; }
+                .lower { gap: 8px; margin-top: 8px; }
+                .words, .notes, .ops, .sig { font-size: 9.5px; }
+                table.tot { width: 200px; }
+                table.tot td { font-size: 10px; padding: 3px 5px; }
+                table.tot tr.grand td { font-size: 11px; }
+                .ops { margin-top: 14px; line-height: 1.6; }
+                .ops b { font-size: 10px; }
+                .sig { gap: 16px; margin-top: 12px; }
+                .sig span.line { width: 100px; }
+                .invalid { margin-top: 16px; font-size: 10px; }
+                .foot { font-size: 8px; }
+                ` : ''}
             </style></head><body>
                 ${attachment ? '<div class="wm">Attachment</div>' : ''}
                 <div class="page">
