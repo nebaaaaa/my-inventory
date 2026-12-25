@@ -13161,7 +13161,7 @@ a.sg-link{text-decoration:none}
             // the group's combined payments/primary-row author, not one item
             // row's own values) — so this first pass applies date/customer/
             // item/type, which are uniform across every row in a group.
-            let arr = state.salesLog.filter(s => (!fD || s.date===fD) && (!fC || s.customer.toLowerCase().includes(fC)) && (!fI || s.desc.toLowerCase().includes(fI)) && (!fType || s.type === fType));
+            let arr = state.salesLog.filter(s => (!fD || s.date===fD) && nebaTagMatch('sale-log-filter-customer', s.customer, fC) && nebaTagMatch('sale-log-filter-item', s.desc, fI) && (!fType || s.type === fType));
 
             // Collapse multi-item baskets (shared groupId) into one row each,
             // combining totals and showing every item's name together.
@@ -14543,7 +14543,7 @@ a.sg-link{text-decoration:none}
             const fD = document.getElementById('pur-log-filter-date').value, fS = document.getElementById('pur-log-filter-supplier').value.toLowerCase().trim();
             const fI = document.getElementById('pur-log-filter-item').value.toLowerCase().trim(), fCh = document.getElementById('pur-log-filter-channel').value;
             const fBy = state.hasEmployees && authorSel ? authorSel.value : '';
-            let arr = state.purchaseLog.filter(p => (!fD || p.date===fD) && (!fS || p.supplier.toLowerCase().includes(fS)) && (!fI || p.desc.toLowerCase().includes(fI)));
+            let arr = state.purchaseLog.filter(p => (!fD || p.date===fD) && nebaTagMatch('pur-log-filter-supplier', p.supplier, fS) && nebaTagMatch('pur-log-filter-item', p.desc, fI));
 
             const groups = mlyGroupIndex(state.purchaseLog), journalIds = new Set(state.journal.map(j => j.id));
             const seenGroups = new Set();
@@ -19792,8 +19792,8 @@ function buildSteps() {
   const grp = id => () => $(id).parentElement, fp = () => $('#sale-log-filter-item').closest('.filter-panel');
   const closeBtn = () => { const m = $('.modal.active,.modal-overlay.active'); return m && $('[onclick*="lose"]', m); };
   const rowBtn = name => () => { const r = $$('#sales-log-table-body tr').find(tr => tr.textContent.includes(name) && $('[onclick*="openRecordPaymentModal"]', tr)); return r && $('[onclick*="openRecordPaymentModal"]', r); };
-  const only = c => async () => { const e = $('#sale-log-filter-customer'); e.value = c; fire(e); const h = $('#sale-log-filter-channel'); h.value = 'Accounts receivable'; fire(h); };
-  const clr = say => X({ t: fp, wait: 'until', say, until: () => !$('#sale-log-filter-item').value && !$('#sale-log-filter-customer').value && $('#sale-log-filter-channel').selectedIndex === 0, fill: async () => { ['#sale-log-filter-item', '#sale-log-filter-customer'].forEach(q => { $(q).value = ''; fire($(q)); }); const c = $('#sale-log-filter-channel'); c.selectedIndex = 0; fire(c); } });
+  const only = c => async () => { nebaTagClear('sale-log-filter-customer'); const e = $('#sale-log-filter-customer'); e.value = c; fire(e); const h = $('#sale-log-filter-channel'); h.value = 'Accounts receivable'; fire(h); };
+  const clr = say => X({ t: fp, wait: 'until', say, until: () => !$('#sale-log-filter-item').value && !$('#sale-log-filter-customer').value && !nebaTagCount('sale-log-filter-item') && !nebaTagCount('sale-log-filter-customer') && $('#sale-log-filter-channel').selectedIndex === 0, fill: async () => { ['sale-log-filter-item', 'sale-log-filter-customer'].forEach(nebaTagClear); const c = $('#sale-log-filter-channel'); c.selectedIndex = 0; fire(c); } });
   const modalPay = '#record-payment-modal .btn-success', owedMax = () => parseFloat($('#record-payment-amount').max) || 0;
   E('#sales-entry-card', '<b>Lesson 1: a normal sale, paid in full.</b> Pick the item, type how many, then post. The customer pays everything now.' + P.lesson1 + ' Tap <b>Next</b>.', true);
   X({ t: '#sale-item', wait: 'until', big: true, say: '<b>Single item sale.</b> Tap <b>Item</b> and pick or type <b>' + P.s1n + '</b>.', until: e => valid(e.value), fill: tk => setField('#sale-item', P.s1, tk) });
@@ -19819,10 +19819,10 @@ function buildSteps() {
   if (G.includes('fraud')) X({ t: tableOf('#sales-log-table-body'), wait: 'next', still: true, goal: 'fraud', xp: 5, say: 'Every sale stays on this list with its date, customer and item. If someone <b>deletes</b> a sale it goes to <b>Trash</b> and waits there <b>30 days</b>, so nothing disappears quietly.' });
   const mO = st.length;
   E(fp, '<b>Lesson 5: filters.</b> Your sales list keeps growing. Filters find things fast, and they work <b>together</b>: each one you add narrows the list more. The total above the table always matches what you see.', true);
-  X({ t: grp('#sale-log-filter-item'), wait: 'until', say: 'Type <b>' + P.f + '</b> in the <b>Product</b> box.', until: () => $('#sale-log-filter-item').value.trim() !== '', fill: async tk => { const e = $('#sale-log-filter-item'); await tap(e, tk); e.value = P.f; fire(e); } });
+  X({ t: grp('#sale-log-filter-item'), wait: 'until', say: 'Type <b>' + P.f + '</b> in the <b>Product</b> box.', until: () => $('#sale-log-filter-item').value.trim() !== '' || nebaTagCount('sale-log-filter-item') > 0, fill: async tk => { const e = $('#sale-log-filter-item'); await tap(e, tk); e.value = P.f; fire(e); } });
   E(tableOf('#sales-log-table-body'), 'Look at the <b>sales history</b>: it now shows <b>only</b> the ' + P.f + ' sales. Every other sale is just hidden, not deleted.');
   X({ t: '#sale-log-total-display', wait: 'next', say: 'The <b>total</b> changed too. It now adds up only the ' + P.f + ' sales in the table.', run: async (tk, e) => { await circle(e, tk); await sleep(2500); } });
-  X({ t: grp('#sale-log-filter-customer'), wait: 'until', say: 'Now <b>add</b> a customer on top of it. Type <b>Walk</b> in the <b>Customer</b> box. Both filters are working together.', until: () => $('#sale-log-filter-customer').value.trim() !== '', fill: async tk => { const e = $('#sale-log-filter-customer'); await tap(e, tk); e.value = 'Walk'; fire(e); } });
+  X({ t: grp('#sale-log-filter-customer'), wait: 'until', say: 'Now <b>add</b> a customer on top of it. Type <b>Walk</b> in the <b>Customer</b> box. Both filters are working together.', until: () => $('#sale-log-filter-customer').value.trim() !== '' || nebaTagCount('sale-log-filter-customer') > 0, fill: async tk => { const e = $('#sale-log-filter-customer'); await tap(e, tk); e.value = 'Walk'; fire(e); } });
   X({ t: grp('#sale-log-filter-channel'), wait: 'until', say: 'One more: pick a <b>Channel</b> (how it was paid), for example <b>Cash</b>.', until: () => $('#sale-log-filter-channel').selectedIndex > 0, fill: async tk => { const e = $('#sale-log-filter-channel'); await tap(e, tk); e.selectedIndex = 1; fire(e); } });
   clr('Now <b>clear</b> all three filters (empty the boxes, set Channel back to All) to see everything again.');
   tag('organized', mO); const mM = st.length;
@@ -19838,7 +19838,7 @@ function buildSteps() {
   X({ t: modalPay, wait: 'click', say: 'Tap <b>Record Payment</b>. His row now shows <b>[Owes ETB …]</b> for the rest. Repeat any time until it is paid in full.', delay: 900 });
   clr('Finally, <b>clear</b> the Customer box and set Channel back to <b>All</b> to see every sale again.');
   tag('money', mM);
-  S({ stage: true, v: 'sales', emoji: '💰', title: 'Stage 2 clear!', say: 'Awesome! Single, basket, half-paid and credit sales. You can now run a counter.', badge: 'Sales Pro', pre: async () => { ['#sale-log-filter-item', '#sale-log-filter-customer'].forEach(s => { const e = $(s); if (e) { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); } }); } });
+  S({ stage: true, v: 'sales', emoji: '💰', title: 'Stage 2 clear!', say: 'Awesome! Single, basket, half-paid and credit sales. You can now run a counter.', badge: 'Sales Pro', pre: async () => { ['sale-log-filter-item', 'sale-log-filter-customer'].forEach(nebaTagClear); } });
   /* STAGE 3 – dashboard */
   S({ v: 'sales', nav: true, t: '#nav-dashboard', wait: 'click', w: 'Stage 3 · Dashboard', say: 'Last stage: see how your shop is doing. Tap <b>Dashboard</b>.' });
   const mA = st.length;
@@ -20217,6 +20217,12 @@ function buildSteps() {
 .nsp-low{color:var(--danger,#c0392b);font-weight:600}
 mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
 @media (pointer:coarse){.nsp-row{padding:12px}}
+.nsp-tagbox{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid var(--border,#d8dae3);border-radius:7px;padding:3px 6px;cursor:text;background:white}
+.nsp-tagbox:focus-within{border-color:var(--accent,#A9752F);box-shadow:0 0 0 3px rgba(169,117,47,0.14)}
+.nsp-tagbox > input{flex:1 1 80px;width:auto !important;min-width:80px !important;margin:0 !important;border:0 !important;box-shadow:none !important;outline:0;background:transparent !important}
+.nsp-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;background:rgba(169,117,47,.16);border-radius:6px;padding:2px 4px 2px 8px;font-size:12px;overflow-wrap:anywhere}
+.nsp-chip button{all:unset;cursor:pointer;padding:0 4px;font-size:15px;line-height:1;opacity:.65}
+.nsp-chip button:hover,.nsp-chip button:focus-visible{opacity:1}
 </style>
 <script id="nsp-script">
 /* Search-style suggestion boxes: item, category, product, customer and supplier fields */
@@ -20428,6 +20434,46 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
         el.setAttribute('aria-autocomplete', 'list');
     }
 
+    /* ---------- picked tags (history filters) ---------- */
+    var TAG_FIELDS = ['sale-log-filter-customer', 'sale-log-filter-item', 'pur-log-filter-supplier', 'pur-log-filter-item'];
+    var tags = {};
+    function tagsOf(id) { return tags[id] || (tags[id] = []); }
+    function isTagField(el) { return TAG_FIELDS.indexOf(el.id) >= 0; }
+    function drawTags(el) {
+        var wrap = el.parentNode;
+        Array.prototype.slice.call(wrap.querySelectorAll('.nsp-chip')).forEach(function (c) { wrap.removeChild(c); });
+        tagsOf(el.id).forEach(function (v) {
+            var chip = document.createElement('span'), x = document.createElement('button');
+            chip.className = 'nsp-chip'; chip.textContent = v;
+            x.type = 'button'; x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Remove ' + v);
+            x.addEventListener('click', function (e) {
+                e.stopPropagation();
+                tags[el.id] = tagsOf(el.id).filter(function (t) { return t !== v; });
+                drawTags(el); fire(el, 'input');
+            });
+            chip.appendChild(x); wrap.insertBefore(chip, el);
+        });
+    }
+    function setupTagBox(id) {
+        var el = document.getElementById(id); if (!el) return;
+        var wrap = document.createElement('div');
+        wrap.className = 'nsp-tagbox';
+        el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+        wrap.addEventListener('click', function (e) { if (e.target === wrap) el.focus(); });
+        prepare(el);
+    }
+    // A row is shown if it is exactly one of the picked tags, or contains the typed text.
+    window.nebaTagMatch = function (id, value, typed) {
+        var v = low(value).trim(), list = tagsOf(id);
+        if (!list.length) return !typed || v.indexOf(typed) >= 0;
+        return list.some(function (t) { return low(t).trim() === v; }) || (!!typed && v.indexOf(typed) >= 0);
+    };
+    window.nebaTagCount = function (id) { return tagsOf(id).length; };
+    window.nebaTagClear = function (id) {
+        var el = document.getElementById(id); if (!el) return;
+        tags[id] = []; drawTags(el); el.value = ''; fire(el, 'input');
+    };
+
     /* ---------- the dropdown ---------- */
     var box = null, cur = null, hideTimer = null;
     function ensureBox() {
@@ -20603,7 +20649,12 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
         var now = Date.now();
         if (!cur.opts || now - cur.built > 1500) { cur.opts = buildOptions(cur.cfg); cur.built = now; }
         var q = cur.pristine ? '' : cur.el.value;
-        var r = rank(cur.opts, q);
+        var opts = cur.opts;
+        if (isTagField(cur.el)) {
+            var picked = tagsOf(cur.el.id).map(low);
+            if (picked.length) opts = opts.filter(function (o) { return picked.indexOf(o.l) < 0; });
+        }
+        var r = rank(opts, q);
         cur.rows = r.rows;
         if (!r.rows.length) { hide(); return; }
         cur.active = (cur.cfg.autoFirst && !cur.pristine && r.toks.length) ? 0 : -1;
@@ -20633,7 +20684,14 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
         if (!cur || !cur.rows || !cur.rows[i]) return;
         var el = cur.el;
         cur.suppress = true;
-        try { el.value = cur.rows[i].value; fire(el, 'input'); fire(el, 'change'); } finally { cur.suppress = false; }
+        try {
+            var v = cur.rows[i].value;
+            if (isTagField(el)) {
+                if (tagsOf(el.id).indexOf(v) < 0) tagsOf(el.id).push(v);
+                el.value = ''; drawTags(el);
+            } else el.value = v;
+            fire(el, 'input'); fire(el, 'change');
+        } finally { cur.suppress = false; }
         cur.pristine = false;
         hide();
     }
@@ -20701,6 +20759,8 @@ mark.nsp-mark{background:none;color:var(--accent,#A9752F);font-weight:700}
         var sel = 'input[list="sale-item-list"],input[list="pur-item-list"],input[list="transfer-item-list"],input[list="category-list"],input[list="customer-list"],input[list="supplier-list"]';
         Array.prototype.forEach.call(document.querySelectorAll(sel), prepare);
     } catch (e) { }
+
+    TAG_FIELDS.forEach(setupTagBox);
 
     window.nebaSmartPick = { rank: rank, osa: osa, cfgFor: cfgFor };
 })();
