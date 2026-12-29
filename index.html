@@ -6273,7 +6273,7 @@ a.sg-link{text-decoration:none}
                     state.categories.push(c.category);
                     queueWrite({ kind: 'tenant_update', patch: { categories: state.categories } });
                 }
-                const rowId = `PR-${Date.now().toString().slice(-5)}-${i}`;
+                const rowId = `PR-${newRecordStamp()}-${i}`;
                 const newItem = {
                     id: crypto.randomUUID(), category: c.category, desc: c.name,
                     sellingPrice: c.sellingPrice ?? 0, lots: [], history: [],
@@ -6314,7 +6314,7 @@ a.sg-link{text-decoration:none}
             queueWrite({ kind: 'insert', table: 'journal_entries', row: toDbJournal(purchaseJournal) });
 
             const capitalJournal = {
-                id: `CAP-${Date.now().toString().slice(-5)}`, date,
+                id: `CAP-${newRecordStamp()}`, date,
                 desc: stampDesc(`Owner Capital Injection: Opening Inventory Funding (${initialInventoryCart.length} items)`),
                 lines: [{ account: '1020', dr: total, cr: 0 }, { account: '3010', cr: total, dr: 0 }],
                 branchId: targetBranchId
@@ -7272,16 +7272,28 @@ a.sg-link{text-decoration:none}
             }
         }
         // Sends everything waiting, in order. Returns true when the queue is empty. A refused change no longer blocks the ones behind it.
-        async function drainOfflineQueueInline() {
+        // Only ONE upload of the waiting list may run at a time. Two at once could remove a change that was never sent.
+        let drainRunning = null;
+        function drainOfflineQueueInline() {
+            if (!drainRunning) drainRunning = drainQueueOnce().finally(() => { drainRunning = null; });
+            return drainRunning;
+        }
+        async function drainQueueOnce() {
             while (offlineOpQueue.length > 0) {
-                const r = await runOp(offlineOpQueue[0]);
+                const op = offlineOpQueue[0];
+                const r = await runOp(op);
                 if (r === 'retry') return false;
-                offlineOpQueue.shift();
+                // remove exactly the change that was just handled, never simply "the first one"
+                const i = offlineOpQueue.findIndex(x => x._seq === op._seq);
+                if (i !== -1) offlineOpQueue.splice(i, 1);
                 persistOfflineQueue();
             }
             pendingCloudSync = false;
             return true;
         }
+
+        // Record numbers that do not repeat (the old 5-digit ones came round again every 100 seconds).
+        function newRecordStamp() { return Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(); }
 
         function queueWrite(op) {
             try { stampNewJournalInsert(op); } catch (e) { }
@@ -10436,7 +10448,7 @@ a.sg-link{text-decoration:none}
                 const gid = items.length > 1 ? `GRP-${Date.now().toString().slice(-6)}${n}` : undefined;
                 const total = items.reduce((s, c) => s + c.qty * c.cost, 0), rows = [];
                 items.forEach((c, i) => {
-                    const lotId = `PR-${Date.now().toString().slice(-5)}-${n}-${i}`;
+                    const lotId = `PR-${newRecordStamp()}-${n}-${i}`;
                     const item = { id: crypto.randomUUID(), category: c.category, desc: c.desc, sellingPrice: c.sellingPrice || 0, lots: [], history: [], dailyRate: c.dailyRate ?? null, weeklyRate: c.weeklyRate ?? null, monthlyRate: c.monthlyRate ?? null };
                     const lot = stampLot({ id: lotId, qty: c.qty, cost: c.cost, branchId, expiry: c.expiry || null }, date);
                     item.lots.push(lot); state.inventory.push(item);
@@ -10448,7 +10460,7 @@ a.sg-link{text-decoration:none}
                     queueWrite({ kind: 'insert', table: 'purchase_log', row: toDbPurchase(row) });
                 });
                 const pj = { id: rows[0].id, date, desc: stampDesc(items.length > 1 ? `Multi-Item Purchase: ${items.length} items / Supp: ${sup}` : `Purchase: ${items[0].qty}x ${items[0].desc} / Supp: ${sup}`), lines: [{ account: invAcc, dr: total, cr: 0 }, { account: '1020', cr: total, dr: 0 }], branchId };
-                const cj = { id: `CAP-${Date.now().toString().slice(-5)}${n}`, date, desc: stampDesc(`Owner Capital Injection: New Stock Funding (${items.length} items)`), lines: [{ account: '1020', dr: total, cr: 0 }, { account: '3010', cr: total, dr: 0 }], branchId };
+                const cj = { id: `CAP-${newRecordStamp()}${n}`, date, desc: stampDesc(`Owner Capital Injection: New Stock Funding (${items.length} items)`), lines: [{ account: '1020', dr: total, cr: 0 }, { account: '3010', cr: total, dr: 0 }], branchId };
                 [pj, cj].forEach(j => { state.journal.push(j); queueWrite({ kind: 'insert', table: 'journal_entries', row: toDbJournal(j) }); });
                 n++; grand += total;
             }
@@ -12031,7 +12043,7 @@ a.sg-link{text-decoration:none}
                 syncItemLots(item, beforeLots);
                 combinedCogs += cogs;
 
-                const rowId = `SL-${Date.now().toString().slice(-5)}-${i}`;
+                const rowId = `SL-${newRecordStamp()}-${i}`;
                 const isPrimary = i === 0;
                 const row = {
                     id: rowId, date, customer: cName, desc: c.comp, qty: c.qty, price: c.price, total: c.qty * c.price, cogs,
@@ -12131,7 +12143,7 @@ a.sg-link{text-decoration:none}
             }
             syncItemLots(item, beforeLots);
 
-            let id = `SL-${Date.now().toString().slice(-5)}`;
+            let id = `SL-${newRecordStamp()}`;
             const payments = amountPaidNow > 0 ? [{ date, amount: amountPaidNow, channel: chan }] : [];
             const fullyPaid = remaining <= 0.001;
             const newSale = {
@@ -12229,7 +12241,7 @@ a.sg-link{text-decoration:none}
 
             const arApCode = type === 'sale' ? '1300' : '2010'; // Accounts receivable / Accounts payable
             const paymentJournal = {
-                id: `PMT-${Date.now().toString().slice(-5)}`,
+                id: `PMT-${newRecordStamp()}`,
                 date,
                 desc: stampDesc(`Payment ${type === 'sale' ? 'received for Sale' : 'sent for Purchase'} ${record.groupId || id} via ${channel}`),
                 lines: type === 'sale'
@@ -14395,7 +14407,7 @@ a.sg-link{text-decoration:none}
 
             purchaseCart.forEach((c, i) => {
                 const item = state.inventory.find(it => `[${it.category}] ${it.desc}` === c.comp);
-                const rowId = `PR-${Date.now().toString().slice(-5)}-${i}`;
+                const rowId = `PR-${newRecordStamp()}-${i}`;
                 const newLot = stampLot({ id: rowId, qty: c.qty, cost: c.cost, branchId: targetBranchId, expiry: c.expiry || null }, date);
                 item.lots.push(newLot);
                 if (c.sellingPrice !== null) {
@@ -14482,7 +14494,7 @@ a.sg-link{text-decoration:none}
             writeBranchId = targetBranchId;
             if (!confirmRepeatEntry('purchase', { date, branchId: targetBranchId, supplier: sup, channel: chan, paid: amountPaidNow, lines: [{ desc: comp, qty, total: tot }] })) return;
 
-            let id = `PR-${Date.now().toString().slice(-5)}`;
+            let id = `PR-${newRecordStamp()}`;
             const expiryInput = document.getElementById('pur-expiry');
             const newLot = stampLot({ id: id, qty: qty, cost: cost, branchId: targetBranchId, expiry: (expiryInput && expiryInput.value) ? expiryInput.value : null }, date);
             item.lots.push(newLot);
@@ -14646,7 +14658,7 @@ a.sg-link{text-decoration:none}
             writeBranchId = isWholeBusiness ? null : targetBranchId;
             if (!confirmRepeatEntry('expense', { date, branchId: postedBranchId, target: tgt, amount: amt, source: src, memo })) return;
 
-            let id = `EX-${Date.now().toString().slice(-5)}`;
+            let id = `EX-${newRecordStamp()}`;
             const newExpense = { id, date, target: tgt, amount: amt, source: src, memo, branchId: postedBranchId };
             const newJournal = { id, date, desc: stampDesc(`Expense: ${memo}`), lines: [ { account: tgt, dr: amt, cr: 0 }, { account: CHANNEL_ACCOUNT_CODES[src], cr: amt, dr: 0 } ], branchId: postedBranchId };
             state.expenseLog.push(newExpense);
@@ -17649,7 +17661,7 @@ a.sg-link{text-decoration:none}
             try { branchId = await resolveTransactionBranch(true); } finally { if (was) m.classList.add('active'); }
             if (!branchId) return; // no branch chosen: nothing is saved
         }
-        const expId = link ? `EX-${Date.now().toString().slice(-5)}` : null;
+        const expId = link ? `EX-${newRecordStamp()}` : null;
         const row = {
             tenant_id: currentTenantId, merchant: d.merchant || null, merchant_tin: d.tin || null, receipt_no: d.no || null, receipt_date: date,
             before_vat: d.before === '' ? null : num(d.before), vat: d.vat === '' ? null : num(d.vat), total,
