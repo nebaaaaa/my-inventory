@@ -6469,6 +6469,7 @@ a.sg-link{text-decoration:none}
                 restorationLayers: s.restoration_layers || [], branchId: s.branch_id,
                 amountPaid: parseFloat(s.amount_paid) || 0, payments: s.payments || [], groupId: s.group_id || null,
                 vatIncluded: !!s.vat_included, buyerTin: s.buyer_tin || '', buyerTradeName: s.buyer_trade_name || '',
+                printQty: s.print_qty == null ? null : parseFloat(s.print_qty),
                 printPrice: (s.print_price == null || !isFinite(parseFloat(s.print_price))) ? null : parseFloat(s.print_price)
             }));
 
@@ -6983,7 +6984,7 @@ a.sg-link{text-decoration:none}
                 .map(x => x.l);
         }
         function toDbSale(s) {
-            return { id: s.id, tenant_id: currentTenantId, branch_id: s.branchId || writeBranchId, date: s.date, customer: s.customer, desc: s.desc, qty: s.qty, price: s.price, total: s.total, cogs: s.cogs, channel: s.channel, type: s.type, paid: s.paid, paid_channel: s.paidChannel || null, restoration_layers: s.restorationLayers || [], amount_paid: s.amountPaid || 0, payments: s.payments || [], group_id: s.groupId || null, vat_included: !!s.vatIncluded, buyer_tin: s.buyerTin || null, buyer_trade_name: s.buyerTradeName || null };
+            return { ...(s.printQty != null ? { print_qty: s.printQty } : {}), id: s.id, tenant_id: currentTenantId, branch_id: s.branchId || writeBranchId, date: s.date, customer: s.customer, desc: s.desc, qty: s.qty, price: s.price, total: s.total, cogs: s.cogs, channel: s.channel, type: s.type, paid: s.paid, paid_channel: s.paidChannel || null, restoration_layers: s.restorationLayers || [], amount_paid: s.amountPaid || 0, payments: s.payments || [], group_id: s.groupId || null, vat_included: !!s.vatIncluded, buyer_tin: s.buyerTin || null, buyer_trade_name: s.buyerTradeName || null };
         }
         function toDbPurchase(p) {
             return { id: p.id, tenant_id: currentTenantId, branch_id: p.branchId || writeBranchId, date: p.date, supplier: p.supplier, desc: p.desc, qty: p.qty, cost: p.cost, total: p.total, channel: p.channel, paid: p.paid, paid_channel: p.paidChannel || null, amount_paid: p.amountPaid || 0, payments: p.payments || [], group_id: p.groupId || null, buyer_tin: p.buyerTin || null, buyer_trade_name: p.buyerTradeName || null };
@@ -9560,7 +9561,7 @@ a.sg-link{text-decoration:none}
             <table><thead><tr><th>${t('sale.date')}</th><th>${t('sale.customer_name')}</th><th>${t('sale.product_item')}</th><th class="num">${t('sale.total')}</th><th class="num">${t('dash.estimated_vat')}</th></tr></thead><tbody>`;
             if (matches.length === 0 && pMatches.length === 0 && eMatches.length === 0) html += `<tr><td colspan="5" style="text-align:center;">${t('drill.no_sales')}</td></tr>`;
             matches.forEach(m => {
-                html += `<tr><td>${fmtDate(m.date)}</td><td>${escHtml(m.customer)}</td><td>${escHtml(m.desc)}</td><td class="num">${saleVatBase(m).money2()}${m.printPrice != null ? '*' : ''}</td><td class="num">${(saleVatBase(m) - saleVatBase(m) / 1.15).money2()}</td></tr>`;
+                html += `<tr><td>${fmtDate(m.date)}</td><td>${escHtml(m.customer)}</td><td>${escHtml(m.desc)}</td><td class="num">${saleVatBase(m).money2()}${m.printPrice != null || m.printQty != null ? '*' : ''}</td><td class="num">${(saleVatBase(m) - saleVatBase(m) / 1.15).money2()}</td></tr>`;
             });
             pMatches.forEach(r => {
                 html += `<tr><td>${fmtDate(r.date)}</td><td>${escHtml(r.merchant || 'Unknown merchant')}</td><td>Scanned purchase receipt${r.receiptNo ? ' No. ' + escHtml(r.receiptNo) : ''}</td><td class="num">${r.total.money2()}</td><td class="num">-${(r.total - r.total / 1.15).money2()}</td></tr>`;
@@ -9569,7 +9570,7 @@ a.sg-link{text-decoration:none}
                 html += `<tr><td>${fmtDate(r.date)}</td><td>${escHtml(r.merchant || 'Unknown merchant')}</td><td>Scanned expense receipt${r.receiptNo ? ' No. ' + escHtml(r.receiptNo) : ''}</td><td class="num">${r.total != null && isFinite(r.total) ? r.total.money2() : '—'}</td><td class="num">-${r.vat.money2()}</td></tr>`;
             });
             html += `</tbody></table>`;
-            if (matches.some(m => m.printPrice != null)) html += `<p style="font-size:11px;color:var(--text-light);margin-top:8px;">* Uses the edited printed price instead of the selling price.</p>`;
+            if (matches.some(m => m.printPrice != null || m.printQty != null)) html += `<p style="font-size:11px;color:var(--text-light);margin-top:8px;">* Uses the edited printed price or quantity instead of what was sold.</p>`;
             mContent.innerHTML = html;
         }
 
@@ -12297,7 +12298,10 @@ a.sg-link{text-decoration:none}
         // A sale whose printed receipt was deleted (voided) no longer counts in the Estimated VAT.
         function vatSaleActive(s) { const v = window.rcVoided; return !(v && (v.has(String(s.id)) || (s.groupId && v.has(String(s.groupId))))); }
         function saleVatBase(s) {
-            return (s.printPrice != null && isFinite(s.printPrice)) ? Math.round(s.printPrice * s.qty * 100) / 100 : s.total;
+            // Quantity printed on the receipt (0 = row deleted from the receipt).
+            const q = s.printQty == null ? s.qty : Math.max(0, Math.min(s.printQty, s.qty));
+            if (s.printPrice != null && isFinite(s.printPrice)) return Math.round(s.printPrice * q * 100) / 100;
+            return q === s.qty ? s.total : Math.round(s.total * q / s.qty * 100) / 100;
         }
         // Scanned purchase receipts (owners; loaded by the Scanned Stock script into window.scnVatReceipts).
         // Scanned expense receipts (fuel, electricity...): the VAT printed on each one counts as VAT paid.
@@ -12852,11 +12856,12 @@ a.sg-link{text-decoration:none}
             let d = null;
             if (pm.kind === 'sale') {
                 const ov = pm.hook ? pm.hook.overrides() : null;
-                d = buildSalePrintData(pm.id, pm.isGroup, ov ? ov.map(o => o.price) : undefined);
+                d = buildSalePrintData(pm.id, pm.isGroup, ov ? ov.map(o => o.price) : undefined, ov ? ov.map(o => o.qty) : undefined);
                 if (d && ov) d.lines.forEach((l, i) => { if (ov[i] && ov[i].desc) l.desc = ov[i].desc; });
             } else if (pm.kind === 'purchase') d = buildPurchasePrintData(pm.id, pm.isGroup);
             else if (pm.kind === 'booking' && window.rentalUI && window.rentalUI.buildBookingPrintDataPublic) d = window.rentalUI.buildBookingPrintDataPublic(pm.id, pm.isGroup);
             if (!d) return null;
+            d.lines = d.lines.filter(l => !l.removed);
             d.buyerTin = document.getElementById('buyer-info-tin').value.trim();
             d.buyerTradeName = document.getElementById('buyer-info-name').value.trim();
             if (pm.docType === 'invoice') d.docLabel = 'INVOICE';
@@ -12925,7 +12930,7 @@ a.sg-link{text-decoration:none}
             const { kind, id, isGroup, docType } = pendingPrintCtx;
             const tin = document.getElementById('buyer-info-tin').value.trim();
             if (tin && !isValidTin(tin)) return alert("Buyer's TIN must be 10 to 12 digits.");
-            if (pm.hook && !pm.hook.validate()) return alert('Printed price must be a number, 0 or more. Clear the box to use the selling price.');
+            if (pm.hook && !pm.hook.validate()) return alert('Check the items: price must be 0 or more, quantity must be above 0 and not more than sold, and at least one row must remain.');
             const name = document.getElementById('buyer-info-name').value.trim();
             const btn = document.getElementById('pm-print'); btn.disabled = true;
             saveBuyerInfo(kind, id, isGroup, tin, name);
@@ -12938,6 +12943,7 @@ a.sg-link{text-decoration:none}
             else if (kind === 'booking' && window.rentalUI && window.rentalUI.buildBookingPrintDataPublic) data = window.rentalUI.buildBookingPrintDataPublic(id, isGroup);
             if (!data) return;
             if (names) data.lines.forEach((l, i) => { if (names[i]) l.desc = names[i]; });
+            data.lines = data.lines.filter(l => !l.removed);
             if (docType === 'invoice') data.docLabel = 'INVOICE';
             const printedHtml = docType === 'invoice' ? renderInvoiceHTML(data) : renderReceiptHTML(data);
             // Premium: keep a copy of every printed sales document, exactly as printed.
@@ -12950,14 +12956,16 @@ a.sg-link{text-decoration:none}
         // (buyer TIN/name, an item name or a price). The earlier copy is then replaced (voided).
         // Employees need the owner's approval unless their role has "Reprint a changed receipt without owner approval".
         function pmSigOf(d) {
-            return JSON.stringify({ t: String(d.buyerTin || '').trim(), n: String(d.buyerTradeName || '').trim().toLowerCase(), l: (d.lines || []).map(l => [String(l.desc || '').trim(), Math.round((Number(l.unit) || 0) * 100) / 100]) });
+            return JSON.stringify({ t: String(d.buyerTin || '').trim(), n: String(d.buyerTradeName || '').trim().toLowerCase(), l: (d.lines || []).map(l => { const x = [String(l.desc || '').trim(), Math.round((Number(l.unit) || 0) * 100) / 100]; if (l._realQty != null && l.qty !== l._realQty) x.push(l.qty); return x; }) });
         }
         function pmSigDiff(oldS, newS) {
             let a, b; try { a = JSON.parse(oldS); b = JSON.parse(newS); } catch (e) { return 'Receipt changed'; }
             const out = [];
             if (a.t !== b.t) out.push(`Buyer TIN "${a.t || '-'}" -> "${b.t || '-'}"`);
             if (a.n !== b.n) out.push(`Buyer name "${a.n || '-'}" -> "${b.n || '-'}"`);
-            (b.l || []).forEach((x, i) => { const y = (a.l || [])[i]; if (!y) return; if (y[0] !== x[0]) out.push(`Item "${y[0]}" -> "${x[0]}"`); if (y[1] !== x[1]) out.push(`${x[0]}: price ${y[1].money2()} -> ${x[1].money2()}`); });
+            if ((a.l || []).length !== (b.l || []).length) out.push(`Items on receipt ${(a.l || []).length} -> ${(b.l || []).length}`);
+            else (b.l || []).forEach((x, i) => { if ((a.l[i] || [])[2] !== x[2]) out.push(`${x[0]}: quantity changed`); });
+            if ((a.l || []).length === (b.l || []).length) (b.l || []).forEach((x, i) => { const y = (a.l || [])[i]; if (!y) return; if (y[0] !== x[0]) out.push(`Item "${y[0]}" -> "${x[0]}"`); if (y[1] !== x[1]) out.push(`${x[0]}: price ${y[1].money2()} -> ${x[1].money2()}`); });
             return out.join('; ') || 'Receipt changed';
         }
         // Device copy of "has this been printed?" so the check also works offline: filled from the database whenever online,
@@ -13060,15 +13068,17 @@ a.sg-link{text-decoration:none}
         // ---- Sale / Purchase adapters (bookings' own adapter lives in
         // verticals/rental.js and calls printReceiptFor/
         // printInvoiceFor directly) ----
-        function buildSalePrintData(id, isGroup, priceOv) {
+        function buildSalePrintData(id, isGroup, priceOv, qtyOv) {
             const rows = isGroup ? state.salesLog.filter(s => s.groupId === id) : state.salesLog.filter(s => s.id === id);
             if (!rows.length) return null;
             const primary = isGroup ? findPrimaryGroupRow('sale', id) : rows[0];
             // Printed prices (if any were set) replace the selling price on the PRINT only.
             // priceOv (optional, per line): number = printed price, null = selling price, undefined = as saved. Used by the live preview.
             const pp = (r, i) => (priceOv && priceOv[i] !== undefined) ? priceOv[i] : (r.printPrice != null ? r.printPrice : null);
-            const eff = (r, i) => { const p = pp(r, i); return p != null ? Math.round(p * r.qty * 100) / 100 : r.total; };
-            const edited = rows.some((r, i) => pp(r, i) != null);
+            // Printed quantity: never more than what was sold. 0 = the row is deleted from the receipt.
+            const pq = (r, i) => { const q = (qtyOv && qtyOv[i] !== undefined) ? qtyOv[i] : r.printQty; return q == null ? r.qty : Math.max(0, Math.min(q, r.qty)); };
+            const eff = (r, i) => { const p = pp(r, i), q = pq(r, i); if (p != null) return Math.round(p * q * 100) / 100; return q === r.qty ? r.total : Math.round(r.total * q / r.qty * 100) / 100; };
+            const edited = rows.some((r, i) => pp(r, i) != null || pq(r, i) !== r.qty);
             const realTotal = rows.reduce((s, r) => s + r.total, 0);
             const total = edited ? rows.reduce((s, r, i) => s + eff(r, i), 0) : realTotal;
             const realPaid = rows.reduce((s, r) => s + (r.amountPaid || 0), 0);
@@ -13084,8 +13094,8 @@ a.sg-link{text-decoration:none}
                 counterpartyName: primary.customer, counterpartyPhone: '',
                 buyerTin: primary.buyerTin || '', buyerTradeName: primary.buyerTradeName || '',
                 operator: getTransactionAuthor(primary.id),
-                lines: rows.map((r, i) => { const p = pp(r, i); return { desc: r.desc, qty: r.qty, unit: p != null ? p : r.price, total: eff(r, i), _realUnit: r.price, _realTotal: r.total }; }),
-                total, amountPaid, vatIncluded: rows.some(r => r.vatIncluded),
+                lines: rows.map((r, i) => { const p = pp(r, i), q = pq(r, i); return { desc: r.desc, qty: q, _realQty: r.qty, removed: q === 0, unit: p != null ? p : r.price, total: eff(r, i), _realUnit: r.price, _realTotal: r.total }; }),
+                total, amountPaid, vatIncluded: rows.some((r, i) => r.vatIncluded && pq(r, i) > 0),
                 channelBreakdown: getChannelBreakdown(record, total, 'Accounts receivable')
             };
         }
@@ -14916,6 +14926,7 @@ a.sg-link{text-decoration:none}
                     restorationLayers: s.restoration_layers || [], branchId: s.branch_id,
                     amountPaid: parseFloat(s.amount_paid) || 0, payments: s.payments || [], groupId: s.group_id || null,
                     vatIncluded: !!s.vat_included, buyerTin: s.buyer_tin || '', buyerTradeName: s.buyer_trade_name || '',
+                    printQty: s.print_qty == null ? null : parseFloat(s.print_qty),
                     printPrice: (s.print_price == null || !isFinite(parseFloat(s.print_price))) ? null : parseFloat(s.print_price)
                 })),
                 purchaseLog: (purchases.data || []).map(p => ({
@@ -18305,6 +18316,22 @@ a.sg-link{text-decoration:none}
             }
             return out;
         }
+        // Same idea as priceVals, for quantities: number = printed quantity, 0 = deleted row, null = sold quantity. false if invalid.
+        function qtyVals(c) {
+            const out = [];
+            for (const a of c.ui.all) {
+                if (!a.dl._rowId) { out.push(undefined); continue; }
+                if (a.removed) { out.push(0); continue; }
+                const raw = String(a.qty).trim(), sold = num(a.dl._realQty);
+                if (raw === '') { out.push(null); continue; }
+                const n = Number(raw);
+                if (!isFinite(n) || n <= 0 || n > sold) return false;
+                out.push(n === sold ? null : n);
+            }
+            return c.ui.all.every(a => a.removed) ? false : out;
+        }
+        window.scnQty = (j, v) => { ctx.ui.all[j].qty = v; if (ctx.ui.onChange) ctx.ui.onChange(); };
+        window.scnRemoveRow = (j, off) => { const a = ctx.ui.all[j]; a.removed = off; if (!off) a.qty = String(a.dl._realQty); drawLines(); };
         // The name that will print for a line: the chosen stock item, else the name matched before, else as sold.
         function lineName(c, a) {
             if (a.ml && a.ml.sel && a.ml.sel.id && a.ml.sel.id !== '__skip') { const it = items.find(x => x.id === a.ml.sel.id); if (it) return it.name; }
@@ -18315,11 +18342,15 @@ a.sg-link{text-decoration:none}
             const ui = ctx.ui, L = ctx.lines;
             ui.box.innerHTML = `<div style="font-size:12px;font-weight:700;color:var(--primary);margin:6px 0 2px;">Items</div>`
                 + (ui.note ? `<div style="font-size:12px;color:var(--danger,#c0392b);margin-bottom:6px;">${esc(ui.note)}</div>` : '')
-                + ui.all.map(a => `<div style="border-top:1px solid var(--border,#ddd);padding:8px 0;">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
+                + ui.all.map(a => a.removed
+                    ? `<div style="border-top:1px solid var(--border,#ddd);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--text-light);"><span><s>${esc(a.dl.desc)}</s> (deleted from receipt)</span><button type="button" class="btn btn-small" onclick="scnRemoveRow(${a.j},false)">Undo</button></div>`
+                    : `<div style="border-top:1px solid var(--border,#ddd);padding:8px 0;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;">
                       <div style="min-width:0;flex:1 1 auto;"><div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.dl.desc)}</div>
-                        <div style="font-size:11px;color:var(--text-light);">${esc(a.dl.qty)} &times; ${money(a.real)}${!a.ml && ui.names[a.j] ? ' &middot; &#10003; stock matched' : ''}</div></div>
-                      ${a.dl._rowId ? `<div style="flex:0 0 auto;"><div style="font-size:11px;color:var(--text-light);">Printed price</div><input type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.val)}" placeholder="${esc(a.real)}" oninput="scnPrice(${a.j},this.value)" style="width:110px;min-width:0;"></div>` : ''}
+                        <div style="font-size:11px;color:var(--text-light);">Sold: ${esc(a.dl._realQty)} &times; ${money(a.real)}${!a.ml && ui.names[a.j] ? ' &middot; &#10003; stock matched' : ''}</div></div>
+                      ${a.dl._rowId ? `<div style="flex:0 0 auto;"><div style="font-size:11px;color:var(--text-light);">Qty</div><input type="number" step="any" min="0" max="${esc(a.dl._realQty)}" inputmode="decimal" value="${esc(a.qty)}" oninput="scnQty(${a.j},this.value)" style="width:75px;min-width:0;"></div>
+                      <div style="flex:0 0 auto;"><div style="font-size:11px;color:var(--text-light);">Printed price</div><input type="number" step="0.01" min="0" inputmode="decimal" value="${esc(a.val)}" placeholder="${esc(a.real)}" oninput="scnPrice(${a.j},this.value)" style="width:110px;min-width:0;"></div>
+                      <button type="button" class="btn btn-small btn-danger" title="Delete row from receipt" aria-label="Delete row from receipt" onclick="scnRemoveRow(${a.j},true)">&#10005;</button>` : ''}
                     </div>
                     ${a.ml ? selHtml(a.ml, L.indexOf(a.ml)) : ''}
                   </div>`).join('');
@@ -18361,17 +18392,18 @@ a.sg-link{text-decoration:none}
                     catch (e) { todo = []; note = 'Stock matching is unavailable right now.'; }
                 }
                 const mine = { lines: todo, auto, onDone: null, ui: { box, d, names, onChange, note,
-                    all: d.lines.map((dl, j) => ({ j, dl, ml: todo.find(x => x.line === dl) || null, real: (dl._realUnit != null ? dl._realUnit : dl.unit), val: String(dl.unit) })) } };
+                    all: d.lines.map((dl, j) => ({ j, dl, ml: todo.find(x => x.line === dl) || null, real: (dl._realUnit != null ? dl._realUnit : dl.unit), val: String(dl.unit), removed: !!dl.removed, qty: String(dl.removed ? dl._realQty : dl.qty) })) } };
                 ctx = mine; drawLines();
                 return {
-                    overrides: () => { const pv = priceVals(mine); return mine.ui.all.map((a, j) => ({ desc: lineName(mine, a), price: pv ? pv[j] : undefined })); },
-                    validate: () => priceVals(mine) !== false,
+                    overrides: () => { const pv = priceVals(mine), qv = qtyVals(mine); return mine.ui.all.map((a, j) => ({ desc: lineName(mine, a), price: pv ? pv[j] : undefined, qty: qv ? qv[j] : (a.removed ? 0 : undefined) })); },
+                    validate: () => priceVals(mine) !== false && qtyVals(mine) !== false,
                     commit: async () => {
-                        const out = mine.ui.names.slice(), pv = priceVals(mine);
-                        const { done, failed } = await applyMatches(mine.lines.concat(mine.auto || []));
+                        const out = mine.ui.names.slice(), pv = priceVals(mine), qv = qtyVals(mine);
+                        const { done, failed } = await applyMatches(mine.lines.concat(mine.auto || []).filter(l => !mine.ui.all.some(a => a.removed && a.dl === l.line)));
                         done.forEach(x => { const k = mine.ui.d.lines.indexOf(x.l.line); if (k >= 0) out[k] = x.name; });
                         if (failed) alert('Scanned stock could not be fully updated: ' + (failed.message || failed) + '\nThe receipt will still print. The unfinished lines stay in the waiting list.');
                         if (pv) savePrices(mine.ui.d, pv);
+                        if (qv) saveQtys(mine.ui.d, qv);
                         try { notifyChanges(mine, pv, out); } catch (e) { console.warn(e); }
                         if (ctx === mine) ctx = null;
                         if (window.scnReload && $('view-scanned').classList.contains('active')) window.scnReload();
@@ -18384,8 +18416,8 @@ a.sg-link{text-decoration:none}
 
         // ---------- hook into Print (owners only; printing is never blocked) ----------
         const oBuild = window.buildSalePrintData;
-        window.buildSalePrintData = function (id, g, ov) {
-            const d = oBuild(id, g, ov);
+        window.buildSalePrintData = function (id, g, ov, qov) {
+            const d = oBuild(id, g, ov, qov);
             if (d) { const rs = g ? state.salesLog.filter(x => x.groupId === id) : state.salesLog.filter(x => x.id === id); d.lines.forEach((l, i) => { if (rs[i]) { l._rowId = rs[i].id; l._vat = !!rs[i].vatIncluded; } }); d._scn = true; d._sid = id; d._sg = !!g; }
             return d;
         };
@@ -18394,13 +18426,14 @@ a.sg-link{text-decoration:none}
         function notifyChanges(c, pv, out) {
             const det = []; let realT = 0, printT = 0;
             c.ui.all.forEach((a, j) => {
-                const qty = num(a.dl.qty), real = num(a.real);
+                const qty = num(a.dl._realQty), printedQty = a.removed ? 0 : (String(a.qty).trim() === '' ? qty : num(a.qty)), real = num(a.real);
                 const price = (pv && pv[j] != null) ? pv[j] : real;
-                realT += qty * real; printT += qty * price;
+                realT += qty * real; printT += printedQty * price;
                 const nm = out[j] || a.dl.desc, parts = [];
-                if (nm !== a.dl.desc) parts.push('item "' + a.dl.desc + '" printed as "' + nm + '"');
-                if (Math.abs(price - real) >= 0.005) parts.push('price ETB ' + money(real) + ' printed as ETB ' + money(price));
-                if (parts.length) det.push(a.dl.qty + ' x ' + a.dl.desc + ': ' + parts.join('; '));
+                if (a.removed) parts.push('deleted from the receipt'); else if (printedQty !== qty) parts.push('quantity ' + qty + ' printed as ' + printedQty);
+                if (!a.removed && nm !== a.dl.desc) parts.push('item "' + a.dl.desc + '" printed as "' + nm + '"');
+                if (!a.removed && Math.abs(price - real) >= 0.005) parts.push('price ETB ' + money(real) + ' printed as ETB ' + money(price));
+                if (parts.length) det.push(a.dl._realQty + ' x ' + a.dl.desc + ': ' + parts.join('; '));
             });
             if (!det.length) return;
             addNotification('Printed receipt was changed', 'A printed receipt does not match the real sale. Real total ETB ' + money(r2(realT)) + ', printed total ETB ' + money(r2(printT)) + '.', det.join('\n'));
@@ -18418,6 +18451,18 @@ a.sg-link{text-decoration:none}
             });
             if (changed) { try { renderSalesLogTable(); renderAnalyticalDashboards(); } catch (e) { console.warn(e); } }
             return changed;
+        }
+        // Saves the printed quantities onto the sale lines (print_qty). The real sale and stock are not changed.
+        function saveQtys(d, qv) {
+            let changed = false;
+            d.lines.forEach((l, j) => {
+                if (qv[j] === undefined) return;
+                const row = (state.salesLog || []).find(r => String(r.id) === String(l._rowId)); if (!row) return;
+                if (qv[j] === (row.printQty != null ? row.printQty : null)) return;
+                row.printQty = qv[j]; changed = true;
+                queueWrite({ kind: 'update', table: 'sales_log', id: row.id, patch: { print_qty: qv[j] } });
+            });
+            if (changed) { try { renderSalesLogTable(); renderAnalyticalDashboards(); } catch (e) { console.warn(e); } }
         }
         // ---------- scanned purchase receipts -> Estimated VAT on the dashboard (owners only) ----------
         let vatBusy = null;
